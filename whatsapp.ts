@@ -1,0 +1,470 @@
+import { existsSync, readFileSync } from "node:fs";
+import type { Boom } from "@hapi/boom";
+import {
+  areJidsSameUser,
+  Browsers,
+  DisconnectReason,
+  fetchLatestWaWebVersion,
+  isJidBroadcast,
+  isJidGroup,
+  isJidNewsletter,
+  isJidStatusBroadcast,
+  jidNormalizedUser,
+  makeWASocket,
+  useMultiFileAuthState,
+  type proto,
+  type WAMessage,
+  type WAMessageKey,
+} from "@whiskeysockets/baileys";
+import { Client } from "eve/client";
+import type { DeliveryResult } from "eve/sessions";
+import qrcode from "qrcode-terminal";
+import { resolveThread, rotateThread } from "./whatsapp-threads.ts";
+
+const DEFAULT_EVE_URL = "http://127.0.0.1:2000";
+const DEV_STATE_FILE = ".eve/dev-server-state.v1.json";
+const EVE_TOKEN = process.env.EVE_TOKEN;
+const AUTH_DIR = ".whatsapp-auth";
+const STREAM_EDIT_INTERVAL_MS = 1000;
+
+// Optional comma-separated phone numbers (digits only, e.g. "919876543210,14155551234").
+// When unset, the bot responds in your "Message Yourself" chat and any 1-on-1 DM.
+const ALLOWED_NUMBERS = new Set(
+  (process.env.ALLOWED_NUMBERS ?? "")
+    .split(",")
+    .map((n) => n.replace(/\D/g, ""))
+    .filter(Boolean),
+);
+
+function resolveEveUrl(): string {
+  if (process.env.EVE_URL) return process.env.EVE_URL;
+  try {
+    if (existsSync(DEV_STATE_FILE)) {
+      const state = JSON.parse(readFileSync(DEV_STATE_FILE, "utf8")) as { url?: unknown };
+      if (typeof state.url === "string" && state.url.length > 0) {
+        return state.url;
+      }
+    }
+  } catch {
+    // Ignore malformed state file and fall back to default URL.
+  }
+  return DEFAULT_EVE_URL;
+}
+
+function createEveClient(baseUrl: string): Client {
+  return new Client({
+    baseUrl,
+    ...(EVE_TOKEN ? { auth: { bearer: EVE_TOKEN } } : {}),
+  });
+}
+
+let eveUrl = resolveEveUrl();
+let eve = createEveClient(eveUrl);
+
+function refreshEveUrlIfNeeded(): boolean {
+  const latestUrl = resolveEveUrl();
+  if (latestUrl === eveUrl) return false;
+  eveUrl = latestUrl;
+  eve = createEveClient(eveUrl);
+  console.log(`Detected updated eve server at ${eveUrl}`);
+  return true;
+}
+
+type EveInteraction = DeliveryResult["interactions"][number];
+
+const pendingInteractions = new Map<string, readonly EveInteraction[]>();
+const chatQueues = new Map<string, Promise<void>>();
+const sentMessageIds = new Set<string>();
+
+const silentLogger = {
+  level: "silent",
+  child() {
+    return this;
+  },
+  trace() {},
+  debug() {},
+  info() {},
+  warn() {},
+  error() {},
+};
+
+function extractText(message: proto.IMessage | null | undefined): string {
+  if (!message) return "";
+  const inner =
+    message.ephemeralMessage?.message ??
+    message.viewOnceMessage?.message ??
+    message.viewOnceMessageV2?.message ??
+    message;
+
+  return (
+    inner.conversation ??
+    inner.extendedTextMessage?.text ??
+    inner.imageMessage?.caption ??
+    inner.videoMessage?.caption ??
+    inner.documentMessage?.caption ??
+    ""
+  ).trim();
+}
+
+function isAllowedSender(chatId: string, altJid: string | undefined, isSelfChat: boolean): boolean {
+  if (isSelfChat || ALLOWED_NUMBERS.size === 0) return true;
+  const candidates = [chatId, altJid].filter((j): j is string => Boolean(j));
+  return candidates.some((jid) => ALLOWED_NUMBERS.has(jid.split("@")[0].replace(/\D/g, "")));
+}
+
+function formatInteractions(interactions: readonly EveInteraction[]): string {
+  return interactions
+    .map((item) => {
+      if (item.request.kind === "sign-in" && item.request.signIn) {
+        const { instructions, userCode, url } = item.request.signIn;
+        return [instructions ?? item.request.prompt, userCode && `Code: ${userCode}`, url]
+          .filter(Boolean)
+          .join("\n");
+      }
+      const options = (item.request.options ?? [])
+        .map((opt, idx) => `${idx + 1}. ${opt.label}`)
+        .join("\n");
+      return options ? `${item.request.prompt}\n${options}` : item.request.prompt;
+    })
+    .join("\n\n");
+}
+
+function matchInteractionAnswers(text: string, interactions: readonly EveInteraction[]) {
+  const trimmed = text.trim();
+  const index = Number.parseInt(trimmed, 10);
+
+  return interactions.map((item) => {
+    const options = item.request.options ?? [];
+    if (options.length > 0) {
+      const byIndex = Number.isInteger(index) && index >= 1 && index <= options.length
+        ? options[index - 1]
+        : undefined;
+      const byLabel = options.find(
+        (opt) =>
+          opt.label.toLowerCase() === trimmed.toLowerCase() ||
+          opt.id.toLowerCase() === trimmed.toLowerCase(),
+      );
+      const chosen = byIndex ?? byLabel;
+      if (chosen) {
+        return { interactionId: item.interactionId, optionId: chosen.id };
+      }
+    }
+    return { interactionId: item.interactionId, text: trimmed };
+  });
+}
+
+async function fetchThread(path: string, body: unknown): Promise<Response> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (EVE_TOKEN) headers.authorization = `Bearer ${EVE_TOKEN}`;
+
+  const doFetch = () =>
+    fetch(`${eveUrl}${path}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+
+  try {
+    return await doFetch();
+  } catch (error) {
+    if (error instanceof TypeError && refreshEveUrlIfNeeded()) {
+      return await doFetch();
+    }
+    throw error;
+  }
+}
+
+async function* readNdjson(response: Response): AsyncGenerator<Record<string, unknown>> {
+  if (!response.body) return;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let newlineIndex = buffer.indexOf("\n");
+    while (newlineIndex !== -1) {
+      const line = buffer.slice(0, newlineIndex).trim();
+      buffer = buffer.slice(newlineIndex + 1);
+      if (line) yield JSON.parse(line) as Record<string, unknown>;
+      newlineIndex = buffer.indexOf("\n");
+    }
+  }
+
+  const tail = buffer.trim();
+  if (tail) yield JSON.parse(tail) as Record<string, unknown>;
+}
+
+function queueForChat(chatKey: string, task: () => Promise<void>) {
+  const prev = chatQueues.get(chatKey) ?? Promise.resolve();
+  const next = prev.then(task, task).finally(() => {
+    if (chatQueues.get(chatKey) === next) {
+      chatQueues.delete(chatKey);
+    }
+  });
+  chatQueues.set(chatKey, next);
+}
+
+async function handleMessage(
+  sock: ReturnType<typeof makeWASocket>,
+  msg: WAMessage,
+): Promise<void> {
+  if (!msg.message || !msg.key.remoteJid) return;
+  if (msg.key.id && sentMessageIds.has(msg.key.id)) {
+    sentMessageIds.delete(msg.key.id);
+    return;
+  }
+
+  const chatId = msg.key.remoteJid;
+  if (
+    isJidGroup(chatId) ||
+    isJidBroadcast(chatId) ||
+    isJidStatusBroadcast(chatId) ||
+    isJidNewsletter(chatId)
+  ) {
+    return;
+  }
+
+  const isSelfChat =
+    areJidsSameUser(chatId, sock.user?.id) || areJidsSameUser(chatId, sock.user?.lid);
+
+  // Never interrupt conversations you are having with other people.
+  if (msg.key.fromMe && !isSelfChat) return;
+  if (!isAllowedSender(chatId, msg.key.remoteJidAlt, isSelfChat)) return;
+
+  const text = extractText(msg.message);
+  if (!text) return;
+
+  // Each phone number gets a stable, unique thread ID from the registry.
+  const phoneJid = jidNormalizedUser(msg.key.remoteJidAlt ?? chatId);
+  const threadId = resolveThread(phoneJid);
+
+  const rememberSentId = (id: string | null | undefined) => {
+    if (!id) return;
+    sentMessageIds.add(id);
+    if (sentMessageIds.size > 500) {
+      const first = sentMessageIds.values().next().value;
+      if (first) sentMessageIds.delete(first);
+    }
+  };
+
+  const sendReply = async (replyText: string, editKey?: WAMessageKey) => {
+    const sent = await sock.sendMessage(
+      chatId,
+      editKey ? { text: replyText, edit: editKey } : { text: replyText },
+    );
+    rememberSentId(sent?.key?.id);
+    return sent?.key;
+  };
+
+  const cmd = text.toLowerCase();
+
+  if (cmd === "/reset") {
+    pendingInteractions.delete(threadId);
+    await fetchThread(`/eve/v1/threads/${encodeURIComponent(threadId)}/reset`, {}).catch(() => {});
+    const { newThreadId } = rotateThread(phoneJid);
+    console.log(`Reset ${phoneJid}: ${threadId} -> ${newThreadId}`);
+    await sendReply(
+      "✅ आपकी पुरानी बातचीत मिटा दी गई है।\nअब नई शुरुआत करें — अपना नाम, गाँव और फसल बताएं।",
+    );
+    return;
+  }
+
+  if (cmd === "/new") {
+    pendingInteractions.delete(threadId);
+    await fetchThread(`/eve/v1/threads/${encodeURIComponent(threadId)}/end`, {
+      reason: "User requested /new from WhatsApp",
+    }).catch(() => {});
+    await sendReply("Started a fresh conversation. (Memory is kept.)");
+    return;
+  }
+
+  try {
+    await sock.sendPresenceUpdate("composing", chatId).catch(() => {});
+
+    const pending = pendingInteractions.get(threadId);
+    const payload =
+      pending && pending.length > 0
+        ? (pendingInteractions.delete(threadId), { answers: matchInteractionAnswers(text, pending) })
+        : { message: text };
+
+    const response = await fetchThread(
+      `/eve/v1/threads/${encodeURIComponent(threadId)}/messages`,
+      payload,
+    );
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+    }
+
+    let streamedKey: WAMessageKey | undefined;
+    const textParts = new Map<string, string>();
+    const ignoredParts = new Set<string>();
+    let lastSentPreview = "";
+    let lastEditAt = 0;
+    let flushTimer: ReturnType<typeof setTimeout> | undefined;
+    let flushChain = Promise.resolve();
+    let result: DeliveryResult | undefined;
+
+    const buildPreview = () => Array.from(textParts.values()).join("\n\n").trim();
+
+    const flushPreview = () => {
+      flushChain = flushChain.then(async () => {
+        const preview = buildPreview();
+        if (!preview || preview === lastSentPreview) return;
+        const display = `${preview} ▍`;
+        try {
+          if (!streamedKey) {
+            streamedKey = await sendReply(display);
+          } else {
+            await sendReply(display, streamedKey);
+          }
+          lastSentPreview = preview;
+          lastEditAt = Date.now();
+        } catch {
+          // Ignore transient edit failures; final reply will still be sent cleanly.
+        }
+      });
+      return flushChain;
+    };
+
+    const scheduleFlush = () => {
+      const elapsed = Date.now() - lastEditAt;
+      if (!streamedKey || elapsed >= STREAM_EDIT_INTERVAL_MS) {
+        if (flushTimer) {
+          clearTimeout(flushTimer);
+          flushTimer = undefined;
+        }
+        void flushPreview();
+        return;
+      }
+      if (!flushTimer) {
+        flushTimer = setTimeout(() => {
+          flushTimer = undefined;
+          void flushPreview();
+        }, STREAM_EDIT_INTERVAL_MS - elapsed);
+      }
+    };
+
+    for await (const event of readNdjson(response)) {
+      if (event.type === "content.delta") {
+        const data = event.data as { partId: string; delta: string };
+        if (ignoredParts.has(data.partId)) continue;
+        textParts.set(data.partId, (textParts.get(data.partId) ?? "") + data.delta);
+        scheduleFlush();
+      } else if (event.type === "content.completed") {
+        const data = event.data as { partId: string; kind: string; value?: unknown };
+        if (data.kind === "reasoning") {
+          ignoredParts.add(data.partId);
+          textParts.delete(data.partId);
+        } else if (data.kind === "text" && typeof data.value === "string") {
+          textParts.set(data.partId, data.value);
+        }
+      } else if (event.type === "thread.result") {
+        result = event.data as DeliveryResult;
+      }
+    }
+
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = undefined;
+    }
+    await flushChain;
+
+    let finalText: string;
+    if (result?.status === "awaiting-input" && result.interactions.length > 0) {
+      pendingInteractions.set(threadId, result.interactions);
+      const promptText = formatInteractions(result.interactions);
+      const prefix = result.reply ? `${result.reply}\n\n` : "";
+      finalText = `${prefix}${promptText}`;
+    } else if (result?.status === "failed") {
+      finalText = `Agent error: ${result.error?.message ?? "Unknown error"}`;
+    } else {
+      finalText = result?.reply?.trim() || buildPreview() || "(No response)";
+    }
+
+    if (streamedKey) {
+      await sendReply(finalText, streamedKey).catch(() => sendReply(finalText));
+    } else {
+      await sendReply(finalText);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Failed to process WhatsApp message:", message);
+    await sendReply(`Could not reach agent: ${message}`).catch(() => {});
+  } finally {
+    await sock.sendPresenceUpdate("paused", chatId).catch(() => {});
+  }
+}
+
+async function connectWhatsApp(): Promise<void> {
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  const { version } = await fetchLatestWaWebVersion();
+
+  const sock = makeWASocket({
+    version,
+    auth: state,
+    logger: silentLogger,
+    browser: Browsers.macOS("Chrome"),
+  });
+
+  sock.ev.on("creds.update", saveCreds);
+
+  sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      console.log("\nScan this QR code in WhatsApp -> Linked Devices -> Link a Device:\n");
+      qrcode.generate(qr, { small: true });
+    }
+
+    if (connection === "open") {
+      const phone = sock.user?.id?.split(":")[0] ?? "your account";
+      console.log(
+        `\nWhatsApp connected (${phone})! Send a message to yourself ("Message Yourself") or DM this number.`,
+      );
+      console.log('Tip: send "/new" anytime to start a fresh thread session.\n');
+    }
+
+    if (connection === "close") {
+      const statusCode = (lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
+      if (statusCode === DisconnectReason.loggedOut) {
+        console.error(
+          `WhatsApp logged out. Delete the "${AUTH_DIR}" folder and run this script again to re-scan the QR code.`,
+        );
+        process.exit(1);
+      }
+      console.log("WhatsApp connection closed, reconnecting in 2s...");
+      setTimeout(() => {
+        connectWhatsApp().catch((err) => console.error("Reconnect failed:", err));
+      }, 2000);
+    }
+  });
+
+  sock.ev.on("messages.upsert", ({ messages, type }) => {
+    if (type !== "notify") return;
+    for (const msg of messages) {
+      const chatId = msg.key.remoteJid;
+      if (!chatId) continue;
+      queueForChat(jidNormalizedUser(msg.key.remoteJidAlt ?? chatId), () => handleMessage(sock, msg));
+    }
+  });
+}
+
+async function main() {
+  try {
+    await eve.health();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Could not reach eve agent at ${eveUrl} (${message}).`);
+    console.error('Start the agent first in another terminal with: npm run dev (or "npx eve dev --no-ui")');
+    process.exit(1);
+  }
+
+  console.log(`Connected to eve agent at ${eveUrl}. Starting WhatsApp...`);
+  await connectWhatsApp();
+}
+
+main().catch((error) => {
+  console.error("Fatal error:", error);
+  process.exit(1);
+});
