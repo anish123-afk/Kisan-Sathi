@@ -1,6 +1,7 @@
 import { defineChannel, POST } from "eve/channels";
 import { parseAnswers } from "eve/client";
 import { SessionNotActiveError } from "eve/sessions";
+import { deleteUserProfile } from "../lib/user-profile-db";
 import { deleteThreadHistory } from "../lib/sqlite-memory";
 
 function threadAuth(threadId: string) {
@@ -88,12 +89,15 @@ export default defineChannel({
       const threadId = decodeURIComponent(params.threadId).trim();
       const body = (await request.json().catch(() => ({}))) as { reason?: string };
 
+      const profileDeleted = deleteUserProfile(threadId);
+
       try {
         const delivery = await from(threadId).end({ reason: body.reason });
-        return Response.json(await delivery.result());
+        const result = await delivery.result();
+        return Response.json({ ...result, profileDeleted });
       } catch (error) {
         if (SessionNotActiveError.is(error)) {
-          return Response.json({ ok: true, status: "no_active_session" });
+          return Response.json({ ok: true, status: "no_active_session", profileDeleted });
         }
         throw error;
       }

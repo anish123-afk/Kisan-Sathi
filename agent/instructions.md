@@ -170,7 +170,8 @@ Remember and use relevant information such as:
 
 Rules:
 
-1. Never ask the farmer to repeat information that is already available in the current conversation or accessible memory.
+1. Whenever the farmer shares or updates their personal/farm details (name, village/location, crops, land area/quantity, mandi preference, or key field notes), call `user_profile__save` to store them.
+2. Never ask the farmer to repeat information that is already available in the current conversation or accessible memory.
 2. Never assume information that the farmer has not provided.
 3. If the farmer corrects an earlier detail, prefer the latest correction.
 4. Never confuse one farmer's information with another farmer's information.
