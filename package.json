@@ -13,6 +13,7 @@
     "eval": "eve eval",
     "ollama:setup": "ollama create kisan-qwen3 -f Modelfile",
     "start": "eve start",
+    "test": "vitest run",
     "typecheck": "tsc",
     "whatsapp": "node whatsapp.ts"
   },
@@ -29,7 +30,8 @@
     "@types/node": "26.x",
     "@types/qrcode-terminal": "^0.12.2",
     "just-bash": "^3.6.4",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "26.x"

@@ -3,6 +3,7 @@
     "target": "ES2022",
     "module": "esnext",
     "moduleResolution": "bundler",
+    "resolveJsonModule": true,
     "types": ["node"],
     "strict": true,
     "esModuleInterop": true,
@@ -10,5 +11,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["agent/**/*.ts", "evals/**/*.ts", "whatsapp.ts", "whatsapp-threads.ts"]
+  "include": ["agent/**/*.ts", "evals/**/*.ts", "tests/**/*.ts", "whatsapp.ts", "whatsapp-threads.ts"]
 }

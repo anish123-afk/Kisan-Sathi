@@ -43,7 +43,10 @@ Desktop.ini
 *.swp
 *.swo
 
-# Caches and coverage
+# Caches and test output
 .cache/
 .turbo/
 coverage/
+.nyc_output/
+test-results/
+playwright-report/

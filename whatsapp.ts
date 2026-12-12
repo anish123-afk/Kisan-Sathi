@@ -174,6 +174,21 @@ async function fetchThread(path: string, body: unknown): Promise<Response> {
   }
 }
 
+async function clearThreadHistory(threadId: string): Promise<void> {
+  // Rebuild each turn from scratch: drop eve's model history, then let memory
+  // recall re-inject the saved profile plus a short recent-conversation block.
+  // Safe to ignore failures: a missing session simply has no history to clear.
+  try {
+    const response = await fetchThread(
+      `/eve/v1/threads/${encodeURIComponent(threadId)}/clear`,
+      {},
+    );
+    await response.text();
+  } catch {
+    // Ignore; the turn still runs with the recalled farmer profile.
+  }
+}
+
 async function* readNdjson(response: Response): AsyncGenerator<Record<string, unknown>> {
   if (!response.body) return;
   const reader = response.body.getReader();
@@ -285,10 +300,20 @@ async function handleMessage(
     await sock.sendPresenceUpdate("composing", chatId).catch(() => {});
 
     const pending = pendingInteractions.get(threadId);
-    const payload =
-      pending && pending.length > 0
-        ? (pendingInteractions.delete(threadId), { answers: matchInteractionAnswers(text, pending) })
-        : { message: text };
+    const answering = pending !== undefined && pending.length > 0;
+    let payload: { message: string } | { answers: ReturnType<typeof matchInteractionAnswers> };
+    if (answering && pending) {
+      pendingInteractions.delete(threadId);
+      payload = { answers: matchInteractionAnswers(text, pending) };
+    } else {
+      payload = { message: text };
+    }
+
+    // A plain message starts a fresh context: clear old model history first.
+    // Answering a pending question keeps history so the paused turn resumes.
+    if (!answering) {
+      await clearThreadHistory(threadId);
+    }
 
     const response = await fetchThread(
       `/eve/v1/threads/${encodeURIComponent(threadId)}/messages`,

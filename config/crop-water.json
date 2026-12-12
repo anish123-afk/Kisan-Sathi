@@ -1,0 +1,435 @@
+{
+  "version": 1,
+  "note": "Starting guidance compiled from common Indian extension recommendations. Interval ranges are days between irrigations and must be adjusted for soil type, weather and local practice. depth_mm is the approximate net irrigation depth where a reliable figure is available; null means unknown. Verify crop-specific advice with the local KVK or agriculture officer.",
+  "resolution_order": ["stage", "method", "season", "default"],
+  "aliases": {
+    "tomato": "tomato",
+    "tomatoes": "tomato",
+    "tamatar": "tomato",
+    "tamaatar": "tomato",
+    "tamater": "tomato",
+    "टमाटर": "tomato",
+    "टोमॅटो": "tomato",
+    "टोमेटो": "tomato",
+    "onion": "onion",
+    "onions": "onion",
+    "pyaz": "onion",
+    "pyaaz": "onion",
+    "payaz": "onion",
+    "kanda": "onion",
+    "kandha": "onion",
+    "प्याज": "onion",
+    "कांदा": "onion",
+    "कांदे": "onion",
+    "wheat": "wheat",
+    "gehu": "wheat",
+    "gehun": "wheat",
+    "gahu": "wheat",
+    "गेहूं": "wheat",
+    "गेहूँ": "wheat",
+    "गहू": "wheat",
+    "rice": "rice",
+    "paddy": "rice",
+    "dhan": "rice",
+    "chawal": "rice",
+    "bhat": "rice",
+    "धान": "rice",
+    "चावल": "rice",
+    "भात": "rice",
+    "maize": "maize",
+    "corn": "maize",
+    "makka": "maize",
+    "makai": "maize",
+    "मक्का": "maize",
+    "मका": "maize",
+    "cotton": "cotton",
+    "kapas": "cotton",
+    "kapus": "cotton",
+    "कपास": "cotton",
+    "कापूस": "cotton",
+    "soybean": "soybean",
+    "soyabean": "soybean",
+    "soy": "soybean",
+    "bhatmas": "soybean",
+    "सोयाबीन": "soybean",
+    "sugarcane": "sugarcane",
+    "ganna": "sugarcane",
+    "us": "sugarcane",
+    "गन्ना": "sugarcane",
+    "ऊस": "sugarcane",
+    "chickpea": "chickpea",
+    "gram": "chickpea",
+    "chana": "chickpea",
+    "harbhara": "chickpea",
+    "चना": "chickpea",
+    "हरभरा": "chickpea",
+    "groundnut": "groundnut",
+    "peanut": "groundnut",
+    "mungfali": "groundnut",
+    "moongfali": "groundnut",
+    "bhuimug": "groundnut",
+    "मूंगफली": "groundnut",
+    "भुईमूग": "groundnut",
+    "potato": "potato",
+    "aloo": "potato",
+    "batata": "potato",
+    "आलू": "potato",
+    "बटाटा": "potato",
+    "chilli": "chilli",
+    "chili": "chilli",
+    "mirchi": "chilli",
+    "mirch": "chilli",
+    "मिर्च": "chilli",
+    "मिरची": "chilli"
+  },
+  "crops": {
+    "tomato": {
+      "display_name": "Tomato",
+      "source": "Maharashtra irrigated-tomato extension guidance based on ICAR/SAU package-of-practices recommendations; adjust for soil, mulch and local weather.",
+      "default": { "min_days": 5, "max_days": 7, "depth_mm": 50 },
+      "stages": {
+        "nursery": { "min_days": 1, "max_days": 2, "depth_mm": 15 },
+        "transplanting": { "min_days": 2, "max_days": 3, "depth_mm": 25 },
+        "vegetative": { "min_days": 5, "max_days": 7 },
+        "flowering": { "min_days": 4, "max_days": 6 },
+        "fruiting_or_bulbing": { "min_days": 4, "max_days": 6 },
+        "pre_harvest": { "min_days": 7, "max_days": 10 }
+      },
+      "methods": {
+        "drip": { "min_days": 2, "max_days": 3, "depth_mm": 20 },
+        "flood": { "min_days": 7, "max_days": 10, "depth_mm": 60 },
+        "furrow": { "min_days": 6, "max_days": 8, "depth_mm": 50 },
+        "sprinkler": { "min_days": 4, "max_days": 5, "depth_mm": 35 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 4, "max_days": 6 },
+        "rabi": { "min_days": 6, "max_days": 8 },
+        "summer": { "min_days": 3, "max_days": 4 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 7,
+        "reason": "Stop irrigation about 7-10 days before tomato harvest to reduce fruit cracking and improve keeping quality."
+      }
+    },
+    "onion": {
+      "display_name": "Onion",
+      "source": "Maharashtra onion extension guidance based on ICAR-DOGR/SAU package-of-practices recommendations; stop irrigation before bulb harvest.",
+      "default": { "min_days": 8, "max_days": 10, "depth_mm": 45 },
+      "stages": {
+        "nursery": { "min_days": 2, "max_days": 3, "depth_mm": 15 },
+        "transplanting": { "min_days": 3, "max_days": 5 },
+        "vegetative": { "min_days": 8, "max_days": 10 },
+        "flowering": { "min_days": 7, "max_days": 9 },
+        "fruiting_or_bulbing": { "min_days": 8, "max_days": 10 },
+        "pre_harvest": { "min_days": 10, "max_days": 15 }
+      },
+      "methods": {
+        "drip": { "min_days": 2, "max_days": 4, "depth_mm": 20 },
+        "flood": { "min_days": 10, "max_days": 14, "depth_mm": 60 },
+        "furrow": { "min_days": 8, "max_days": 12, "depth_mm": 50 },
+        "sprinkler": { "min_days": 5, "max_days": 7, "depth_mm": 35 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 7, "max_days": 9 },
+        "rabi": { "min_days": 10, "max_days": 12 },
+        "summer": { "min_days": 5, "max_days": 7 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 10,
+        "reason": "Stop irrigation about 10-15 days before onion harvest so the bulbs cure well and store longer."
+      }
+    },
+    "wheat": {
+      "display_name": "Wheat",
+      "source": "Rabi wheat extension guidance based on ICAR/SAU package-of-practices recommendations; critical stages are crown root, flowering and grain filling.",
+      "default": { "min_days": 10, "max_days": 12, "depth_mm": 50 },
+      "stages": {
+        "nursery": { "min_days": 7, "max_days": 10 },
+        "transplanting": { "min_days": 8, "max_days": 10 },
+        "vegetative": { "min_days": 10, "max_days": 12 },
+        "flowering": { "min_days": 8, "max_days": 10 },
+        "fruiting_or_bulbing": { "min_days": 10, "max_days": 12 },
+        "pre_harvest": { "min_days": 10, "max_days": 14 }
+      },
+      "methods": {
+        "drip": { "min_days": 5, "max_days": 7, "depth_mm": 30 },
+        "flood": { "min_days": 12, "max_days": 15, "depth_mm": 60 },
+        "furrow": { "min_days": 10, "max_days": 12, "depth_mm": 50 },
+        "sprinkler": { "min_days": 7, "max_days": 9, "depth_mm": 35 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 7, "max_days": 9 },
+        "rabi": { "min_days": 10, "max_days": 12 },
+        "summer": { "min_days": 6, "max_days": 8 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 10,
+        "reason": "Stop irrigation about 10-14 days before wheat harvest so the crop dries evenly and the field can be harvested."
+      }
+    },
+    "rice": {
+      "display_name": "Rice (paddy)",
+      "source": "Paddy extension guidance based on ICAR/SAU package-of-practices recommendations; keep shallow standing water and drain before harvest.",
+      "default": { "min_days": 3, "max_days": 5, "depth_mm": 50 },
+      "stages": {
+        "nursery": { "min_days": 2, "max_days": 3, "depth_mm": 20 },
+        "transplanting": { "min_days": 2, "max_days": 3 },
+        "vegetative": { "min_days": 3, "max_days": 4 },
+        "flowering": { "min_days": 2, "max_days": 3 },
+        "fruiting_or_bulbing": { "min_days": 3, "max_days": 4 },
+        "pre_harvest": { "min_days": 7, "max_days": 10 }
+      },
+      "methods": {
+        "drip": { "min_days": 2, "max_days": 3, "depth_mm": 25 },
+        "flood": { "min_days": 3, "max_days": 5, "depth_mm": 50 },
+        "furrow": { "min_days": 4, "max_days": 6, "depth_mm": 45 },
+        "sprinkler": { "min_days": 3, "max_days": 4, "depth_mm": 35 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 3, "max_days": 5 },
+        "rabi": { "min_days": 4, "max_days": 6 },
+        "summer": { "min_days": 3, "max_days": 4 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 10,
+        "reason": "Drain the paddy field about 7-10 days before harvest; do not irrigate again during this pre-harvest period."
+      }
+    },
+    "maize": {
+      "display_name": "Maize",
+      "source": "Maize extension guidance based on ICAR/SAU package-of-practices recommendations; flowering and grain filling are sensitive to water stress.",
+      "default": { "min_days": 7, "max_days": 10, "depth_mm": 50 },
+      "stages": {
+        "nursery": { "min_days": 2, "max_days": 3, "depth_mm": 15 },
+        "transplanting": { "min_days": 3, "max_days": 4 },
+        "vegetative": { "min_days": 7, "max_days": 9 },
+        "flowering": { "min_days": 5, "max_days": 7 },
+        "fruiting_or_bulbing": { "min_days": 6, "max_days": 8 },
+        "pre_harvest": { "min_days": 10, "max_days": 12 }
+      },
+      "methods": {
+        "drip": { "min_days": 2, "max_days": 4, "depth_mm": 25 },
+        "flood": { "min_days": 10, "max_days": 12, "depth_mm": 60 },
+        "furrow": { "min_days": 8, "max_days": 10, "depth_mm": 50 },
+        "sprinkler": { "min_days": 5, "max_days": 7, "depth_mm": 35 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 7, "max_days": 9 },
+        "rabi": { "min_days": 9, "max_days": 12 },
+        "summer": { "min_days": 5, "max_days": 7 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 10,
+        "reason": "Stop irrigation about 10-12 days before maize harvest to help the grain dry and ease harvesting."
+      }
+    },
+    "cotton": {
+      "display_name": "Cotton",
+      "source": "Cotton extension guidance based on ICAR/CICR and SAU package-of-practices recommendations; avoid late-season irrigation that encourages vegetative growth.",
+      "default": { "min_days": 10, "max_days": 15, "depth_mm": 60 },
+      "stages": {
+        "nursery": { "min_days": 3, "max_days": 5, "depth_mm": 20 },
+        "transplanting": { "min_days": 5, "max_days": 7 },
+        "vegetative": { "min_days": 10, "max_days": 14 },
+        "flowering": { "min_days": 8, "max_days": 12 },
+        "fruiting_or_bulbing": { "min_days": 10, "max_days": 14 },
+        "pre_harvest": { "min_days": 15, "max_days": 20 }
+      },
+      "methods": {
+        "drip": { "min_days": 3, "max_days": 5, "depth_mm": 30 },
+        "flood": { "min_days": 15, "max_days": 20, "depth_mm": 70 },
+        "furrow": { "min_days": 12, "max_days": 18, "depth_mm": 60 },
+        "sprinkler": { "min_days": 8, "max_days": 10, "depth_mm": 40 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 8, "max_days": 12 },
+        "rabi": { "min_days": 12, "max_days": 18 },
+        "summer": { "min_days": 7, "max_days": 10 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 20,
+        "reason": "Stop irrigation about 20-25 days before cotton picking so bolls open evenly and fibre quality is preserved."
+      }
+    },
+    "soybean": {
+      "display_name": "Soybean",
+      "source": "Soybean extension guidance based on ICAR/SAU package-of-practices recommendations; flowering and pod filling need adequate moisture.",
+      "default": { "min_days": 7, "max_days": 10, "depth_mm": 45 },
+      "stages": {
+        "nursery": { "min_days": 2, "max_days": 3, "depth_mm": 15 },
+        "transplanting": { "min_days": 3, "max_days": 4 },
+        "vegetative": { "min_days": 7, "max_days": 9 },
+        "flowering": { "min_days": 5, "max_days": 7 },
+        "fruiting_or_bulbing": { "min_days": 6, "max_days": 8 },
+        "pre_harvest": { "min_days": 10, "max_days": 12 }
+      },
+      "methods": {
+        "drip": { "min_days": 3, "max_days": 5, "depth_mm": 25 },
+        "flood": { "min_days": 8, "max_days": 10, "depth_mm": 50 },
+        "furrow": { "min_days": 7, "max_days": 9, "depth_mm": 45 },
+        "sprinkler": { "min_days": 5, "max_days": 7, "depth_mm": 35 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 7, "max_days": 10 },
+        "rabi": { "min_days": 10, "max_days": 12 },
+        "summer": { "min_days": 5, "max_days": 7 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 10,
+        "reason": "Stop irrigation about 10-12 days before soybean harvest so pods dry and the crop can be harvested cleanly."
+      }
+    },
+    "sugarcane": {
+      "display_name": "Sugarcane",
+      "source": "Sugarcane extension guidance based on ICAR/SAU package-of-practices recommendations; the formative and grand-growth stages need the most water.",
+      "default": { "min_days": 10, "max_days": 14, "depth_mm": 75 },
+      "stages": {
+        "nursery": { "min_days": 3, "max_days": 5, "depth_mm": 25 },
+        "transplanting": { "min_days": 5, "max_days": 7 },
+        "vegetative": { "min_days": 10, "max_days": 14 },
+        "flowering": { "min_days": 12, "max_days": 15 },
+        "fruiting_or_bulbing": { "min_days": 12, "max_days": 15 },
+        "pre_harvest": { "min_days": 15, "max_days": 20 }
+      },
+      "methods": {
+        "drip": { "min_days": 4, "max_days": 6, "depth_mm": 35 },
+        "flood": { "min_days": 12, "max_days": 18, "depth_mm": 80 },
+        "furrow": { "min_days": 10, "max_days": 15, "depth_mm": 70 },
+        "sprinkler": { "min_days": 7, "max_days": 10, "depth_mm": 50 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 10, "max_days": 14 },
+        "rabi": { "min_days": 12, "max_days": 16 },
+        "summer": { "min_days": 7, "max_days": 10 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 20,
+        "reason": "Stop irrigation about 15-20 days before sugarcane harvest so the cane matures and sugar recovery improves."
+      }
+    },
+    "chickpea": {
+      "display_name": "Chickpea (gram)",
+      "source": "Chickpea extension guidance based on ICAR/SAU package-of-practices recommendations; avoid excess irrigation during flowering and pod filling.",
+      "default": { "min_days": 12, "max_days": 15, "depth_mm": 50 },
+      "stages": {
+        "nursery": { "min_days": 3, "max_days": 5 },
+        "transplanting": { "min_days": 5, "max_days": 7 },
+        "vegetative": { "min_days": 12, "max_days": 15 },
+        "flowering": { "min_days": 8, "max_days": 10 },
+        "fruiting_or_bulbing": { "min_days": 10, "max_days": 12 },
+        "pre_harvest": { "min_days": 10, "max_days": 12 }
+      },
+      "methods": {
+        "drip": { "min_days": 5, "max_days": 7, "depth_mm": 25 },
+        "flood": { "min_days": 12, "max_days": 18, "depth_mm": 55 },
+        "furrow": { "min_days": 10, "max_days": 15, "depth_mm": 50 },
+        "sprinkler": { "min_days": 7, "max_days": 10, "depth_mm": 35 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 10, "max_days": 12 },
+        "rabi": { "min_days": 12, "max_days": 15 },
+        "summer": { "min_days": 7, "max_days": 10 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 10,
+        "reason": "Stop irrigation about 10-15 days before chickpea harvest so the pods dry evenly."
+      }
+    },
+    "groundnut": {
+      "display_name": "Groundnut",
+      "source": "Groundnut extension guidance based on ICAR/SAU package-of-practices recommendations; pegging and pod filling are the most water-sensitive stages.",
+      "default": { "min_days": 8, "max_days": 12, "depth_mm": 50 },
+      "stages": {
+        "nursery": { "min_days": 2, "max_days": 3, "depth_mm": 15 },
+        "transplanting": { "min_days": 3, "max_days": 4 },
+        "vegetative": { "min_days": 8, "max_days": 10 },
+        "flowering": { "min_days": 5, "max_days": 7 },
+        "fruiting_or_bulbing": { "min_days": 7, "max_days": 9 },
+        "pre_harvest": { "min_days": 10, "max_days": 12 }
+      },
+      "methods": {
+        "drip": { "min_days": 3, "max_days": 5, "depth_mm": 25 },
+        "flood": { "min_days": 10, "max_days": 12, "depth_mm": 55 },
+        "furrow": { "min_days": 8, "max_days": 10, "depth_mm": 50 },
+        "sprinkler": { "min_days": 5, "max_days": 7, "depth_mm": 35 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 8, "max_days": 12 },
+        "rabi": { "min_days": 10, "max_days": 14 },
+        "summer": { "min_days": 5, "max_days": 7 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 10,
+        "reason": "Stop irrigation about 10-12 days before groundnut harvest so pods mature and dry without rotting."
+      }
+    },
+    "potato": {
+      "display_name": "Potato",
+      "source": "Potato extension guidance based on ICAR/SAU package-of-practices recommendations; tuber bulking needs steady moisture and pre-harvest irrigation should stop.",
+      "default": { "min_days": 7, "max_days": 10, "depth_mm": 50 },
+      "stages": {
+        "nursery": { "min_days": 2, "max_days": 3, "depth_mm": 15 },
+        "transplanting": { "min_days": 3, "max_days": 4 },
+        "vegetative": { "min_days": 7, "max_days": 9 },
+        "flowering": { "min_days": 5, "max_days": 7 },
+        "fruiting_or_bulbing": { "min_days": 7, "max_days": 10 },
+        "pre_harvest": { "min_days": 10, "max_days": 14 }
+      },
+      "methods": {
+        "drip": { "min_days": 2, "max_days": 4, "depth_mm": 25 },
+        "flood": { "min_days": 8, "max_days": 12, "depth_mm": 60 },
+        "furrow": { "min_days": 7, "max_days": 10, "depth_mm": 50 },
+        "sprinkler": { "min_days": 4, "max_days": 6, "depth_mm": 35 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 8, "max_days": 11 },
+        "rabi": { "min_days": 7, "max_days": 10 },
+        "summer": { "min_days": 5, "max_days": 7 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 10,
+        "reason": "Stop irrigation about 10-14 days before potato harvest so tuber skins set and storage quality improves."
+      }
+    },
+    "chilli": {
+      "display_name": "Chilli",
+      "source": "Chilli extension guidance based on ICAR/SAU package-of-practices recommendations; flowering and fruit development should not face water stress.",
+      "default": { "min_days": 6, "max_days": 8, "depth_mm": 45 },
+      "stages": {
+        "nursery": { "min_days": 2, "max_days": 3, "depth_mm": 15 },
+        "transplanting": { "min_days": 3, "max_days": 4 },
+        "vegetative": { "min_days": 6, "max_days": 8 },
+        "flowering": { "min_days": 5, "max_days": 7 },
+        "fruiting_or_bulbing": { "min_days": 4, "max_days": 6 },
+        "pre_harvest": { "min_days": 7, "max_days": 10 }
+      },
+      "methods": {
+        "drip": { "min_days": 2, "max_days": 3, "depth_mm": 20 },
+        "flood": { "min_days": 8, "max_days": 10, "depth_mm": 55 },
+        "furrow": { "min_days": 6, "max_days": 8, "depth_mm": 45 },
+        "sprinkler": { "min_days": 4, "max_days": 5, "depth_mm": 30 }
+      },
+      "seasons": {
+        "kharif": { "min_days": 5, "max_days": 7 },
+        "rabi": { "min_days": 6, "max_days": 8 },
+        "summer": { "min_days": 4, "max_days": 6 }
+      },
+      "pre_harvest": {
+        "force_wait": true,
+        "days_before_harvest": 7,
+        "reason": "Stop irrigation about 7-10 days before chilli harvest so the fruits colour and dry better."
+      }
+    }
+  }
+}

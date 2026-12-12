@@ -2,7 +2,7 @@ import { defineChannel, POST } from "eve/channels";
 import { parseAnswers } from "eve/client";
 import { SessionNotActiveError } from "eve/sessions";
 import { deleteUserProfile } from "../lib/user-profile-db";
-import { deleteThreadHistory } from "../lib/sqlite-memory";
+import { deleteThreadHistory, handleOnboardingStep } from "../lib/sqlite-memory";
 
 function threadAuth(threadId: string) {
   return {
@@ -28,6 +28,35 @@ export default defineChannel({
 
       const source = from(threadId);
       const auth = threadAuth(threadId);
+
+      if (body.answers === undefined && typeof body.message === "string" && body.message.trim().length > 0) {
+        const onboarding = handleOnboardingStep(threadId, body.message);
+        if (onboarding.handled) {
+          const encoder = new TextEncoder();
+          const ndjson =
+            JSON.stringify({
+              type: "content.delta",
+              data: { partId: "onboarding", delta: onboarding.reply },
+            }) +
+            "\n" +
+            JSON.stringify({
+              type: "thread.result",
+              data: {
+                deliveryId: "onboarding",
+                interactions: [],
+                outcome: "handled",
+                sessionEnded: false,
+                sessionId: "onboarding",
+                status: "completed",
+                reply: onboarding.reply,
+              },
+            }) +
+            "\n";
+          return new Response(encoder.encode(ndjson), {
+            headers: { "content-type": "application/x-ndjson; charset=utf-8" },
+          });
+        }
+      }
 
       const delivery =
         body.answers !== undefined
@@ -69,6 +98,28 @@ export default defineChannel({
       });
     }),
 
+    POST("/eve/v1/threads/:threadId/clear", async (_request, { from, params }) => {
+      const threadId = decodeURIComponent(params.threadId).trim();
+      if (!threadId) {
+        return Response.json({ error: "threadId is required" }, { status: 400 });
+      }
+
+      try {
+        // Drops eve's model-message history while keeping the session and the
+        // farmer profile. The WhatsApp bridge calls this before every turn, so
+        // the next prompt is rebuilt from the profile plus a short recent block
+        // recalled from SQLite, not from the full session transcript.
+        const delivery = await from(threadId).clear();
+        await delivery.result();
+        return Response.json({ ok: true, threadId, cleared: true });
+      } catch (error) {
+        if (SessionNotActiveError.is(error)) {
+          return Response.json({ ok: true, threadId, cleared: false });
+        }
+        throw error;
+      }
+    }),
+
     POST("/eve/v1/threads/:threadId/reset", async (request, { from, params }) => {
       const threadId = decodeURIComponent(params.threadId).trim();
       if (!threadId) {
@@ -82,22 +133,20 @@ export default defineChannel({
       }
 
       deleteThreadHistory(threadId);
-      return Response.json({ ok: true, threadId });
+      const profileDeleted = deleteUserProfile(threadId);
+      return Response.json({ ok: true, threadId, profileDeleted });
     }),
 
     POST("/eve/v1/threads/:threadId/end", async (request, { from, params }) => {
       const threadId = decodeURIComponent(params.threadId).trim();
       const body = (await request.json().catch(() => ({}))) as { reason?: string };
 
-      const profileDeleted = deleteUserProfile(threadId);
-
       try {
         const delivery = await from(threadId).end({ reason: body.reason });
-        const result = await delivery.result();
-        return Response.json({ ...result, profileDeleted });
+        return Response.json(await delivery.result());
       } catch (error) {
         if (SessionNotActiveError.is(error)) {
-          return Response.json({ ok: true, status: "no_active_session", profileDeleted });
+          return Response.json({ ok: true, status: "no_active_session" });
         }
         throw error;
       }

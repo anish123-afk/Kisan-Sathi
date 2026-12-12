@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "rain": {
+    "very_high_next_6h_pct": 60,
+    "high_next_24h_pct": 50,
+    "low_next_24h_pct": 30
+  },
+  "notes": {
+    "very_high_next_6h_pct": "At or above this chance of rain in the next 6 hours, do not irrigate a dry field immediately; recheck in the evening.",
+    "high_next_24h_pct": "At or above this chance of rain in the next 24 hours, an overdue field can wait until the evening check instead of irrigating now.",
+    "low_next_24h_pct": "Below this chance of rain in the next 24 hours, rain is treated as unlikely when explaining an irrigation decision."
+  }
+}

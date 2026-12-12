@@ -68,7 +68,7 @@ function resolveThreadId(scopeValue: unknown, fallbackKey: string): string {
   return fallbackKey;
 }
 
-function formatProfile(row: UserProfileRow): string {
+export function formatProfile(row: UserProfileRow): string {
   const lines = [
     row.name && `- Name: ${row.name}`,
     row.location && `- Village/Location: ${row.location}`,
@@ -88,23 +88,8 @@ function formatProfile(row: UserProfileRow): string {
 export function userProfileMemory(dbPath = DEFAULT_PROFILE_DB_PATH) {
   return defineMemoryProvider({
     recall: {
-      async "turn.started"(ctx) {
-        ctx.abortSignal.throwIfAborted();
-        const threadId = resolveThreadId(ctx.memory.scope.value, ctx.memory.scope.key);
-        const row = getUserProfile(threadId, dbPath);
-        if (!row) return null;
-
-        const formatted = formatProfile(row);
-        if (!formatted) return null;
-
-        return {
-          messages: [
-            {
-              id: "user-profile",
-              content: `Saved personal details for this user (thread "${threadId}"):\n${formatted}`,
-            },
-          ],
-        };
+      async "turn.started"() {
+        return null;
       },
     },
 

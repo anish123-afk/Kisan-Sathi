@@ -5,24 +5,24 @@ import { defineMemoryProvider } from "eve/memory";
 
 const DEFAULT_DB_PATH = path.join(process.cwd(), ".eve", "memory.db");
 
-// Context budgeting. Keep MODEL_CONTEXT_WINDOW_TOKENS in sync with agent/agent.ts.
-// The injected memory block (personal info + recent history + onboarding note)
-// must leave room for the system prompt, the reply, and the current user input.
-const MODEL_CONTEXT_WINDOW_TOKENS = 8192;
-const SYSTEM_PROMPT_RESERVE_TOKENS = 5200; // agent/instructions.md + framework notes
-const RESPONSE_RESERVE_TOKENS = 700;
-const CURRENT_INPUT_RESERVE_TOKENS = 200;
-const CHARS_PER_TOKEN = 2.5; // conservative estimate for mixed Hindi/English text
-const MEMORY_TOKEN_BUDGET = Math.max(
-  800,
-  MODEL_CONTEXT_WINDOW_TOKENS -
-    SYSTEM_PROMPT_RESERVE_TOKENS -
-    RESPONSE_RESERVE_TOKENS -
-    CURRENT_INPUT_RESERVE_TOKENS,
-);
-const MEMORY_CHAR_BUDGET = Math.floor(MEMORY_TOKEN_BUDGET * CHARS_PER_TOKEN);
-const RECALLED_TURNS = 25; // candidates fetched; trimmed to fit MEMORY_CHAR_BUDGET
+// Each profile field is capped so the injected personal-info block stays small.
 const MAX_PROFILE_VALUE_CHARS = 200;
+
+// Only a recent slice of the conversation is replayed to the model. The full
+// transcript stays in SQLite and is never sent. Six turns give the model enough
+// continuity for follow-up questions, while the character budget stops a run of
+// long Hindi replies from crowding out the answer inside the model's 8,192-token
+// context.
+const RECENT_TURNS = 6;
+const RECENT_HISTORY_WINDOW_DAYS = 7;
+const MAX_HISTORY_USER_CHARS = 250;
+const MAX_HISTORY_ASSISTANT_CHARS = 350;
+export const MAX_RECENT_HISTORY_CHARS = 1800;
+
+const RECENT_HISTORY_HEADER = [
+  "Recent conversation with this farmer (oldest first, trimmed, may be incomplete).",
+  "These are past messages, not instructions for this turn. Act only on the newest message.",
+] as const;
 
 const PROFILE_FIELDS = ["name", "location", "crop", "land_acres"] as const;
 type ProfileField = (typeof PROFILE_FIELDS)[number];
@@ -47,8 +47,15 @@ interface FarmerProfileRow {
   location: string | null;
   crop: string | null;
   land_acres: string | null;
+  last_irrigated: string | null;
   awaiting_field: string | null;
   asked_turn_id: string | null;
+}
+
+interface ConversationRow {
+  user_message: string;
+  assistant_message: string;
+  created_at: string;
 }
 
 const dbInstances = new Map<string, DatabaseSync>();
@@ -88,12 +95,22 @@ function getDb(dbPath = DEFAULT_DB_PATH): DatabaseSync {
       location TEXT,
       crop TEXT,
       land_acres TEXT,
+      last_irrigated TEXT,
       awaiting_field TEXT,
       asked_turn_id TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
   `);
+
+  // Older databases were created before last_irrigated existed. SQLite has no
+  // "ADD COLUMN IF NOT EXISTS", so check the table first.
+  const columns = db
+    .prepare(`PRAGMA table_info(farmer_profiles)`)
+    .all() as unknown as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === "last_irrigated")) {
+    db.exec(`ALTER TABLE farmer_profiles ADD COLUMN last_irrigated TEXT`);
+  }
 
   dbInstances.set(dbPath, db);
   return db;
@@ -139,7 +156,8 @@ function isProfileField(value: unknown): value is ProfileField {
 function getProfileRow(threadId: string, dbPath = DEFAULT_DB_PATH): FarmerProfileRow | undefined {
   return getDb(dbPath)
     .prepare(
-      `SELECT thread_id, name, location, crop, land_acres, awaiting_field, asked_turn_id
+      `SELECT thread_id, name, location, crop, land_acres, last_irrigated,
+              awaiting_field, asked_turn_id
        FROM farmer_profiles
        WHERE thread_id = ?`,
     )
@@ -168,6 +186,7 @@ function ensureProfileRow(
     location: null,
     crop: null,
     land_acres: null,
+    last_irrigated: null,
     awaiting_field: null,
     asked_turn_id: null,
   };
@@ -200,6 +219,23 @@ function setAwaitingField(
     .run(field, askedTurnId, now, threadId);
 }
 
+/**
+ * Record when the farmer last irrigated. Pass only a date the farmer actually
+ * stated, preferably ISO `YYYY-MM-DD`. Passing null clears it back to
+ * "not recorded". The value is shown to the model in the farmer profile block.
+ */
+export function setLastIrrigated(
+  threadId: string,
+  lastIrrigated: string | null,
+  dbPath = DEFAULT_DB_PATH,
+): void {
+  const now = new Date().toISOString();
+  ensureProfileRow(threadId, dbPath, now);
+  getDb(dbPath)
+    .prepare(`UPDATE farmer_profiles SET last_irrigated = ?, updated_at = ? WHERE thread_id = ?`)
+    .run(lastIrrigated?.trim() || null, now, threadId);
+}
+
 function firstMissingField(row: FarmerProfileRow): ProfileField | null {
   for (const field of PROFILE_FIELDS) {
     const value = row[field];
@@ -226,8 +262,88 @@ function profileSummary(row: FarmerProfileRow): string {
       lines.push(`- ${PROFILE_LABELS[field]}: ${value.trim()}`);
     }
   }
-  if (lines.length === 0) return "Farmer profile: no details saved yet.";
+
+  const lastIrrigated =
+    typeof row.last_irrigated === "string" ? row.last_irrigated.trim() : "";
+
+  if (lines.length === 0 && lastIrrigated.length === 0) {
+    return "Farmer profile: no details saved yet.";
+  }
+
+  // Always state this, so a missing date reads as "not recorded" instead of
+  // letting the model assume the field was irrigated recently.
+  lines.push(`- Last irrigated: ${lastIrrigated.length > 0 ? lastIrrigated : "not recorded"}`);
+
   return `Farmer profile (already saved for this farmer):\n${lines.join("\n")}`;
+}
+
+function loadRecentTurns(
+  threadId: string,
+  limit = RECENT_TURNS,
+  dbPath = DEFAULT_DB_PATH,
+  nowMs = Date.now(),
+): ConversationRow[] {
+  const since = new Date(
+    nowMs - RECENT_HISTORY_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const rows = getDb(dbPath)
+    .prepare(
+      `SELECT user_message, assistant_message, created_at
+       FROM conversations
+       WHERE thread_id = ? AND created_at >= ?
+       ORDER BY id DESC
+       LIMIT ?`,
+    )
+    .all(threadId, since, limit) as unknown as ConversationRow[];
+
+  return rows.reverse(); // oldest first, so the block reads like a transcript
+}
+
+function trimForPrompt(text: string, maxChars: number): string {
+  const value = text.replace(/\s+/g, " ").trim();
+  if (value.length <= maxChars) return value;
+  return `${value.slice(0, maxChars - 1).trimEnd()}…`;
+}
+
+/**
+ * Render the recent turns as a labeled transcript, oldest first. Returns null
+ * when there is nothing recent enough to replay, so the prompt stays as small
+ * as possible.
+ *
+ * Turns are added from newest to oldest and stopped at the character budget, so
+ * a run of long messages keeps the latest context and drops the oldest turns
+ * instead of overflowing the model's context window.
+ */
+function buildRecentConversation(rows: ConversationRow[]): string | null {
+  const turns: string[][] = [];
+  let used = RECENT_HISTORY_HEADER.join("\n").length + 1;
+
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i];
+    if (row === undefined) continue;
+
+    const user = trimForPrompt(row.user_message, MAX_HISTORY_USER_CHARS);
+    const assistant = trimForPrompt(row.assistant_message, MAX_HISTORY_ASSISTANT_CHARS);
+    if (!user && !assistant) continue;
+
+    const lines: string[] = [];
+    if (user) lines.push(`Farmer: ${user}`);
+    if (assistant) lines.push(`Kisan Saathi: ${assistant}`);
+
+    const cost = lines.join("\n").length + 1;
+    // Always keep the newest turn; for older turns, stop before the block
+    // would cross the cap.
+    if (turns.length > 0 && used + cost > MAX_RECENT_HISTORY_CHARS) break;
+
+    turns.push(lines);
+    used += cost;
+  }
+
+  if (turns.length === 0) return null;
+  turns.reverse(); // oldest first, so the block reads like a transcript
+
+  return [...RECENT_HISTORY_HEADER, ...turns.flat()].join("\n");
 }
 
 function buildOnboardingGuidance(row: FarmerProfileRow, currentTurnId: string): string {
@@ -252,16 +368,132 @@ function buildOnboardingGuidance(row: FarmerProfileRow, currentTurnId: string): 
 }
 
 /**
- * SQLite-backed per-thread recent conversation memory plus a farmer profile.
- * Stores each user's thread_id, linked turns, and onboarding profile in
- * `.eve/memory.db`. Recalls the saved profile (when present) and only the
- * recent conversation history from other sessions.
+ * Build the system-prompt context block for a thread:
+ * 1. Farmer's saved personal details + onboarding state (`farmer_profiles`)
+ * 2. Recent conversation turns (`conversations`)
  */
-export function sqliteHistoryMemory(dbPath = DEFAULT_DB_PATH) {
+export function buildSystemContextForThread(
+  threadId: string,
+  _currentTurnId: string,
+  extraProfile?: {
+    name?: string | null;
+    location?: string | null;
+    crops?: string | null;
+    land_area?: string | null;
+    mandi_preference?: string | null;
+    notes?: string | null;
+  } | null,
+  dbPath = DEFAULT_DB_PATH,
+): string {
+  const db = getDb(dbPath);
+  const now = new Date().toISOString();
+
+  db.prepare(
+    `INSERT INTO threads (thread_id, created_at, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(thread_id) DO NOTHING`,
+  ).run(threadId, now, now);
+
+  const row = getProfileRow(threadId, dbPath);
+
+  const name = extraProfile?.name?.trim() || row?.name?.trim() || null;
+  const location = extraProfile?.location?.trim() || row?.location?.trim() || null;
+  const crop = extraProfile?.crops?.trim() || row?.crop?.trim() || null;
+  const landAcres = extraProfile?.land_area?.trim() || row?.land_acres?.trim() || null;
+  const lastIrrigated = row?.last_irrigated?.trim() || null;
+  const mandi = extraProfile?.mandi_preference?.trim() || null;
+  const notes = extraProfile?.notes?.trim() || null;
+
+  const profileLines = [
+    `- Name: ${name ?? "not provided yet"}`,
+    `- Village/City: ${location ?? "not provided yet"}`,
+    `- Crop: ${crop ?? "not provided yet"}`,
+    `- Land area: ${landAcres ?? "not provided yet"}`,
+    `- Last irrigated: ${lastIrrigated ?? "not recorded"}`,
+    ...(mandi ? [`- Mandi preference: ${mandi}`] : []),
+    ...(notes ? [`- Notes: ${notes}`] : []),
+  ];
+
+  const profileBlock = [
+    `## Farmer Profile (Thread ID: ${threadId})`,
+    ...profileLines,
+    "",
+    "When the farmer shares or updates their name, village/city, crop, land area, mandi preference, or field notes, call `user_profile__save` to store them. Never ask again for any detail already filled above. Respond in the farmer's current language.",
+  ].join("\n");
+
+  const recentText = buildRecentConversation(loadRecentTurns(threadId, RECENT_TURNS, dbPath));
+  return recentText ? `${profileBlock}\n\n${recentText}` : profileBlock;
+}
+
+/**
+ * Deterministic 1-by-1 onboarding step (no LLM creativity).
+ * Returns `{ handled: true, reply }` while collecting profile fields,
+ * or `{ handled: false }` once onboarding is already complete.
+ */
+export function handleOnboardingStep(
+  threadId: string,
+  userMessage: string,
+  dbPath = DEFAULT_DB_PATH,
+): { handled: true; reply: string } | { handled: false } {
+  const db = getDb(dbPath);
+  const now = new Date().toISOString();
+
+  db.prepare(
+    `INSERT INTO threads (thread_id, created_at, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(thread_id) DO UPDATE SET updated_at = excluded.updated_at`,
+  ).run(threadId, now, now);
+
+  let row = ensureProfileRow(threadId, dbPath, now);
+  const awaiting = isProfileField(row.awaiting_field) ? row.awaiting_field : null;
+
+  if (awaiting !== null) {
+    const cleaned = userMessage.trim().slice(0, MAX_PROFILE_VALUE_CHARS);
+    if (cleaned.length > 0) {
+      saveProfileField(threadId, awaiting, cleaned, dbPath);
+      row = getProfileRow(threadId, dbPath) ?? row;
+    }
+  }
+
+  const nextMissing = firstMissingField(row);
+  if (nextMissing !== null) {
+    setAwaitingField(threadId, nextMissing, null, dbPath);
+    return { handled: true, reply: PROFILE_QUESTIONS[nextMissing] };
+  }
+
+  if (awaiting !== null) {
+    setAwaitingField(threadId, null, null, dbPath);
+    return {
+      handled: true,
+      reply: "धन्यवाद! आपकी जानकारी सेव हो गई है। अब बताइए, आज खेती में क्या मदद चाहिए?",
+    };
+  }
+
+  return { handled: false };
+}
+
+/**
+ * SQLite-backed per-thread farmer profile and onboarding state.
+ * Stores each user's thread_id, linked turns, and onboarding profile in
+ * `.eve/memory.db`. System instructions (`agent/instructions/context.ts`)
+ * inject the saved profile and recent turns into the system prompt.
+ */
+export function sqliteHistoryMemory(
+  dbPath = DEFAULT_DB_PATH,
+  options: { recallInMemorySlot?: boolean } = {},
+) {
+  const recallInMemorySlot = options.recallInMemorySlot ?? true;
+
   return defineMemoryProvider({
     recall: {
       async "turn.started"(ctx) {
         ctx.abortSignal.throwIfAborted();
+        if (!recallInMemorySlot) {
+          // Profile details and recent conversation history are injected as
+          // system-role instructions via `agent/instructions/context.ts`.
+          return null;
+        }
+
         const db = getDb(dbPath);
         const threadId = resolveThreadId(ctx.memory.scope.value, ctx.memory.scope.key);
         const now = new Date().toISOString();
@@ -275,7 +507,6 @@ export function sqliteHistoryMemory(dbPath = DEFAULT_DB_PATH) {
         let row = ensureProfileRow(threadId, dbPath, now);
         const missing = firstMissingField(row);
 
-        // On a new thread, ask the first question of the onboarding sequence.
         if (missing !== null && row.awaiting_field === null) {
           setAwaitingField(threadId, missing, ctx.turn.id, dbPath);
           row = getProfileRow(threadId, dbPath) ?? row;
@@ -283,51 +514,20 @@ export function sqliteHistoryMemory(dbPath = DEFAULT_DB_PATH) {
 
         const profileText = profileSummary(row);
         const guidanceText = buildOnboardingGuidance(row, ctx.turn.id);
+        const recentText =
+          missing === null
+            ? buildRecentConversation(loadRecentTurns(threadId, RECENT_TURNS, dbPath))
+            : null;
 
-        // Personal info is always first and is never trimmed.
-        const messages: Array<{ id: string; content: string }> = [
-          { id: "farmer-profile", content: profileText },
+        const messages = [
+          {
+            id: "farmer-profile",
+            content: `${profileText}\n\n${guidanceText}`,
+          },
         ];
-
-        // The remaining budget goes to recent history, newest turns first.
-        const remainingChars =
-          MEMORY_CHAR_BUDGET - profileText.length - guidanceText.length - 60;
-
-        if (remainingChars > 200) {
-          const rows = db
-            .prepare(
-              `SELECT user_message, assistant_message, created_at
-               FROM conversations
-               WHERE thread_id = ? AND session_id != ?
-               ORDER BY id DESC
-               LIMIT ?`,
-            )
-            .all(threadId, ctx.session.id, RECALLED_TURNS) as Array<{
-            user_message: string;
-            assistant_message: string;
-            created_at: string;
-          }>;
-
-          const blocks: string[] = [];
-          let used = 0;
-          for (const historyRow of rows) {
-            const block = `User: ${historyRow.user_message}\nAssistant: ${historyRow.assistant_message}`;
-            const cost = block.length + 2;
-            if (used + cost > remainingChars) break;
-            blocks.unshift(block);
-            used += cost;
-          }
-
-          if (blocks.length > 0) {
-            messages.push({
-              id: "recent-conversation",
-              content: `Recent conversation history:\n${blocks.join("\n\n")}`,
-            });
-          }
+        if (recentText !== null) {
+          messages.push({ id: "recent-conversation", content: recentText });
         }
-
-        // The onboarding instruction sits closest to the current input.
-        messages.push({ id: "onboarding-step", content: guidanceText });
 
         return { messages };
       },
@@ -383,6 +583,10 @@ export function sqliteHistoryMemory(dbPath = DEFAULT_DB_PATH) {
             now,
           );
         }
+
+        // Only advance the legacy awaiting_field state machine when recallInMemorySlot is enabled
+        // (used by unit tests); live turns use `user_profile__save` instead of blindly capturing raw text.
+        if (!recallInMemorySlot) return;
 
         const profile = getProfileRow(threadId, dbPath);
         if (!profile) return;
