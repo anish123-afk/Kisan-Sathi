@@ -152,9 +152,13 @@ async function transcribeVoiceNote(
 }
 
 async function textToOggOpus(text: string, lang: VoiceLang): Promise<Buffer> {
+  const spokenText = text
+    .replace(/[*_`#>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   const tmpOut = path.join(os.tmpdir(), `wa-out-${randomUUID()}.ogg`);
   try {
-    await execFileAsync(PYTHON_BIN, ["scripts/voice.py", "tts", text, tmpOut, lang], {
+    await execFileAsync(PYTHON_BIN, ["scripts/voice.py", "tts", spokenText, tmpOut, lang], {
       timeout: VOICE_TIMEOUT_MS,
     });
     return readFileSync(tmpOut);
