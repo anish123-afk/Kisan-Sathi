@@ -1,112 +1,162 @@
-# farmer-agent
+# Kisan Saathi (किसान साथी)
 
-This is an [eve](https://eve.dev) agent bootstrapped with [`eve init`](https://eve.dev/docs/reference/cli#eve-init).
+## Problem statement
 
-## Getting started
+A small farmer has to decide every morning whether to irrigate, spray, harvest or sell. The information needed is scattered, often old and sometimes unreliable: rain forecasts, mandi prices, pesticide label rules and WhatsApp forwards. A wrong call costs real money. Kisan Saathi is an [eve](https://eve.dev) agent that gives the farmer a short, clear answer with its reason, on WhatsApp, in Hindi, Marathi or English.
 
-First, run the development server:
+## How to run
 
-```bash
-eve dev
-```
+### 1. Requirements
 
-The development TUI opens an interactive session where you can send messages to your agent.
+- Node.js 26.x and npm
+- An [OpenRouter](https://openrouter.ai) API key (language model)
+- A [data.gov.in](https://data.gov.in) API key (mandi prices)
+- For WhatsApp voice notes: a [Groq](https://console.groq.com) API key, Python 3, `ffmpeg` and `edge-tts`
 
-Start by editing `agent/instructions.md` to define the agent's identity, purpose, tone, and response guidelines. Configure its model and runtime behavior in `agent/agent.ts`.
-
-Add capabilities under `agent/`, including tools, connections, channels, skills, subagents, and schedules. eve reloads your changes as you work.
-
-## Prompt and memory
-
-Every turn is rebuilt from scratch, so the model sees only these parts, in order:
-
-1. `agent/instructions.md` as the system prompt.
-2. The farmer's saved details (name, village, crop, land area, last irrigated
-   date) and the current onboarding step, recalled from `.eve/memory.db`.
-3. A block of recent conversation, once onboarding is complete: up to the last
-   6 turns from the past 7 days, trimmed to 250 characters per farmer message and
-   350 per reply. The whole block is capped at 1,800 characters, so older turns
-   drop out first when the replies are long.
-4. The farmer's newest message.
-
-The WhatsApp bridge clears eve's session history before every plain message, and
-memory recall re-injects parts 2 and 3. The prompt therefore stays bounded and
-does not grow with the conversation. `/reset` deletes the stored turns and
-profile and rotates the thread ID; `/new` ends the session but keeps them.
-
-## Weather tools and data sources
-
-Two tools live under `agent/tools/`, and both resolve the village through the
-shared helper `agent/lib/geocode.ts`:
-
-- `get_coordinates` — village name to coordinates.
-- `get_precipitation_probability` — rain probability and rain amount for the next
-  3 days, plus the age of the forecast.
-
-Set a descriptive Nominatim User-Agent before starting the agent:
+### 2. Install
 
 ```bash
-NOMINATIM_USER_AGENT="KisanSaathi/1.0 (you@yourdomain.in)"
+npm install
+pip install edge-tts   # voice replies only
 ```
 
-Use a real contact address: OpenStreetMap returns HTTP 403 for `example.com`
-and `example.org` User-Agents. The helper sends at most one Nominatim request per
-second and caches results on disk in `.eve/cache/geocode/` (30 days). Results
-outside India are rejected, and the tools return `ambiguous` or `not_found`
-instead of guessing coordinates.
+### 3. Set environment variables
 
-`get_nearest_district` sends a User-Agent on its OSRM requests, read from
-`OSRM_USER_AGENT` and falling back to `NOMINATIM_USER_AGENT` when unset. When
-called with `candidate_districts`, it checks only those districts, rate-limits
-OSRM to one request per second, and returns `distance_method` plus
-`skipped_candidates`.
+Copy `.env.example` to `.env.local` in the project root and fill in the values:
 
-The irrigation skill (`agent/skills/irrigation`) uses
-`get_precipitation_probability` for every watering question.
+```bash
+cp .env.example .env.local
+```
 
-### Pinned forecast model
+The main variables are:
 
-`get_precipitation_probability` pins **`ecmwf_ifs025`** (ECMWF IFS 0.25° global
-model, available for India) with Open-Meteo's `models=` parameter because it
-provides `precipitation_probability` and has 3-hourly native steps interpolated
-to hourly. If that model returns null probability values for a location, the tool
-tries **`gfs_global`** (NOAA GFS 0.25°). It never invents a probability.
+```bash
+OPENROUTER_API_KEY=
+DATA_GOV_IN_API_KEY=
+NOMINATIM_USER_AGENT=   # e.g. KisanSaathi/1.0 (you@yourdomain.in)
+GROQ_API_KEY=           # voice notes only
+```
 
-Forecast age comes from the model metadata JSON at
-`https://api.open-meteo.com/data/<model>/static/meta.json`:
+Use a real contact email in `NOMINATIM_USER_AGENT`. OpenStreetMap rejects placeholder addresses.
 
-- `forecast_issued_at` is `last_run_availability_time` — when the run became
-  available on the API.
-- `forecast_initialised_at` is `last_run_initialisation_time` — the model's
-  reference/initialisation time.
+Optional variables:
 
-Both are returned as Asia/Kolkata ISO strings (`+05:30`). If the metadata call
-fails, `forecast_issued_at` is `null` and the result includes a note.
+| Name | Purpose |
+|---|---|
+| `ALLOWED_NUMBERS` | Comma-separated phone numbers allowed to message the bot |
+| `OSRM_USER_AGENT` | User-Agent for road distance requests |
+| `EVE_URL`, `EVE_TOKEN` | Connect the WhatsApp bridge to a non-local agent |
+| `PYTHON_BIN` | Path to Python |
+| `GROQ_STT_MODEL`, `WHISPER_LANGUAGE` | Speech-to-text settings |
+| `GEOCODE_CACHE_DIR`, `GEOCODE_MIN_INTERVAL_MS`, `OSRM_MIN_INTERVAL_MS` | Caching and rate limits |
 
-Attribution: geocoding data © OpenStreetMap contributors. Weather data by
-Open-Meteo.com (CC BY 4.0).
+### 4. Start the agent
 
-## Tests
+```bash
+npm run dev
+```
+
+This opens the eve terminal chat, where you can ask farming questions.
+
+### 5. Connect WhatsApp
+
+In a second terminal:
+
+```bash
+npm run whatsapp
+```
+
+Scan the QR code from **WhatsApp → Linked Devices → Link a Device**. Then message the linked number, or use "Message Yourself".
+
+If `ALLOWED_NUMBERS` is not set, the bot replies to **every** one-to-one chat on the linked account.
+
+| Command | Effect |
+|---|---|
+| `/new` | Starts a fresh session and keeps saved details |
+| `/reset` | Deletes saved details and history |
+
+Onboarding and scheduled messages work only through WhatsApp, not the terminal chat.
+
+### 6. Run tests
 
 ```bash
 npm test
+npm run typecheck
 ```
 
-Tests use Vitest and mock `fetch`; they never call Nominatim or Open-Meteo.
+## What we have built
 
-## Learn more
+### Four daily decisions
 
-To learn more about eve, explore these resources:
+Each decision has its own skill in `agent/skills/`.
 
-- [eve documentation](https://eve.dev/docs) — learn about eve's features and authoring APIs.
-- [eve on GitHub](https://github.com/vercel/eve) — view the source and contribute.
+| Decision | What the agent checks |
+|---|---|
+| **Irrigation** | Rain chance in the next 6 and 24 hours, crop watering interval, last irrigation date, the farmer's own soil observation |
+| **Spraying** | 7-day gap between sprays, rain-free hours, wind speed (waits at 15 km/h or more) |
+| **Harvest** | Pre-harvest interval (PHI) first, then recent mandi price. Price never overrides the label rule |
+| **Selling** | Official mandi prices with their date and age, road distance, transport at an assumed ₹100 per km, net profit when quantity is given |
 
-## Deploy on Vercel
+### Tools
 
-Deploy your agent to [Vercel](https://vercel.com) from the project root:
+| Tool | Source |
+|---|---|
+| `get_coordinates` | OpenStreetMap Nominatim |
+| `get_precipitation_probability` | Open-Meteo forecast |
+| `get_wind_speed` | Open-Meteo forecast |
+| `get_irrigation_status` | Rules in `config/crop-water.json` and `config/thresholds.json` |
+| `get_mandi_prices` | data.gov.in (Agmarknet) |
+| `get_nearest_district` | District list and OSRM road distance |
 
-```bash
-eve deploy
+### eve features used, and why
+
+| Feature | Why |
+|---|---|
+| **Instructions** | Sets the tone, language and trust rules: never invent numbers, treat forwards as unverified, never go against a pesticide label |
+| **Dynamic instructions** | Adds the farmer's profile and recent conversation to each turn |
+| **Skills** | Keeps each decision's steps separate and loads them only when needed |
+| **Tools** | Gets weather and prices from real sources instead of model memory |
+| **Memory** | Stores farmer details and up to 6 recent turns in SQLite |
+| **Channels** | A custom `threads` channel connects WhatsApp to the agent |
+| **Schedules** | Prepares a morning advice message and an evening check-up |
+
+### WhatsApp experience
+
+- **Onboarding:** asks one question at a time for name, village, crop, land area, last irrigation, PHI days, rain-free hours and last spray.
+- **Voice notes:** Groq Whisper converts speech to text, and `edge-tts` speaks the reply in Hindi, Marathi or English.
+- **Morning message:** drafted at 05:00 and sent at 05:30 (IST).
+- **Evening check-up:** at 17:50, asks what was done in the field and updates the records.
+
+Times are set in `config/time.json`. `eve dev` does not fire schedules by itself, so during development the WhatsApp bridge triggers them.
+
+The bridge clears the model's session history before each new message. This keeps the prompt small, and saved memory supplies the context.
+
+### Example conversations
+
+These lines are the fixed replies written in the code.
+
+**Onboarding**
+
+```
+Farmer: नमस्ते
+Bot:    आपका नाम क्या है?
+Farmer: रमेश
+Bot:    आपका गाँव या शहर कौन-सा है?
 ```
 
-`eve deploy` links a Vercel project if needed and deploys the agent to production. See the [eve deployment documentation](https://eve.dev/docs/guides/deployment/vercel) for authentication, environment variables, and deployment options.
+**Evening check-up**
+
+```
+Bot:    नमस्ते! आज आपने खेत में क्या किया? (जैसे: सिंचाई की, बारिश हुई, या खाद/दवाई का छिड़काव किया?)
+Farmer: आज सिंचाई की
+Bot:    धन्यवाद! आपकी जानकारी अपडेट कर दी गई है। अगर आपको किसी भी प्रकार की मदद चाहिए तो बताएं।
+```
+
+### Known limitations
+
+- Transport cost is an estimate, not a real tempo quote.
+- Weather forecasts are probabilities and mandi prices can be days old. The final decision is the farmer's.
+
+### Data attribution
+
+Geocoding data © OpenStreetMap contributors. Weather data by [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0).
