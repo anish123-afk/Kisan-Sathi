@@ -45,13 +45,13 @@ export default defineChannel({
       if (body.answers === undefined && typeof body.message === "string" && body.message.trim().length > 0) {
         const checkup = handleCheckupReply(threadId, body.message);
         const onboarding = checkup.handled ? null : handleOnboardingStep(threadId, body.message);
-        const replyText = checkup.handled ? checkup.reply : onboarding?.handled ? onboarding.reply : null;
-        if (replyText !== null) {
+        const directReply = checkup.handled ? checkup.reply : onboarding?.handled ? onboarding.reply : null;
+        if (directReply !== null) {
           const encoder = new TextEncoder();
           const ndjson =
             JSON.stringify({
               type: "content.delta",
-              data: { partId: "onboarding", delta: replyText },
+              data: { partId: "onboarding", delta: directReply },
             }) +
             "\n" +
             JSON.stringify({
@@ -63,7 +63,7 @@ export default defineChannel({
                 sessionEnded: false,
                 sessionId: "onboarding",
                 status: "completed",
-                reply: replyText,
+                reply: directReply,
               },
             }) +
             "\n";

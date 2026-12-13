@@ -1,9 +1,15 @@
-import { existsSync, readFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
 import type { Boom } from "@hapi/boom";
 import {
   areJidsSameUser,
   Browsers,
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestWaWebVersion,
   isJidBroadcast,
   isJidGroup,
@@ -11,6 +17,7 @@ import {
   isJidStatusBroadcast,
   jidNormalizedUser,
   makeWASocket,
+  normalizeMessageContent,
   useMultiFileAuthState,
   type proto,
   type WAMessage,
@@ -87,6 +94,74 @@ const silentLogger = {
   warn() {},
   error() {},
 };
+
+const execFileAsync = promisify(execFile);
+
+const PYTHON_BIN = process.env.PYTHON_BIN ?? (process.platform === "win32" ? "python" : "python3");
+const VOICE_TIMEOUT_MS = 60_000; // edge-tts + ffmpeg
+
+type VoiceLang = "hi" | "mr" | "en";
+
+function asVoiceLang(code: unknown): VoiceLang {
+  return code === "mr" || code === "en" ? code : "hi";
+}
+
+const GROQ_API_KEY = process.env.GROQ_API_KEY;
+// whisper-large-v3 is the most accurate for Marathi/Hindi; whisper-large-v3-turbo is cheaper/faster.
+const GROQ_STT_MODEL = process.env.GROQ_STT_MODEL ?? "whisper-large-v3";
+// Optional: force "mr" or "hi" instead of auto-detecting.
+const WHISPER_LANGUAGE = process.env.WHISPER_LANGUAGE;
+
+const LANGUAGE_CODES: Record<string, VoiceLang> = {
+  marathi: "mr", mr: "mr", hindi: "hi", hi: "hi", english: "en", en: "en",
+};
+
+async function transcribeVoiceNote(
+  sock: ReturnType<typeof makeWASocket>,
+  msg: WAMessage,
+): Promise<{ text: string; lang: VoiceLang }> {
+  if (!GROQ_API_KEY) throw new Error("GROQ_API_KEY is not set");
+
+  const buffer = (await downloadMediaMessage(
+    msg,
+    "buffer",
+    {},
+    // Lets Baileys re-request media WhatsApp has already expired from its CDN.
+    { reuploadRequest: sock.updateMediaMessage, logger: silentLogger as never },
+  )) as Buffer;
+
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(buffer)], { type: "audio/ogg" }), "voice-note.ogg");
+  form.append("model", GROQ_STT_MODEL);
+  form.append("response_format", "verbose_json"); // includes the detected language
+  form.append("temperature", "0");
+  if (WHISPER_LANGUAGE) form.append("language", WHISPER_LANGUAGE);
+
+  const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+    method: "POST",
+    headers: { authorization: `Bearer ${GROQ_API_KEY}` },
+    body: form,
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) {
+    throw new Error(`Groq STT HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  }
+  const data = (await res.json()) as { text?: string; language?: string };
+  const detected = (WHISPER_LANGUAGE ?? data.language ?? "").toLowerCase();
+  return { text: (data.text ?? "").trim(), lang: LANGUAGE_CODES[detected] ?? "hi" };
+}
+
+async function textToOggOpus(text: string, lang: VoiceLang): Promise<Buffer> {
+  const tmpOut = path.join(os.tmpdir(), `wa-out-${randomUUID()}.ogg`);
+  try {
+    await execFileAsync(PYTHON_BIN, ["scripts/voice.py", "tts", text, tmpOut, lang], {
+      timeout: VOICE_TIMEOUT_MS,
+    });
+    return readFileSync(tmpOut);
+  } finally {
+    try { unlinkSync(tmpOut); } catch {}
+  }
+}
 
 function extractText(message: proto.IMessage | null | undefined): string {
   if (!message) return "";
@@ -249,7 +324,28 @@ async function handleMessage(
   if (msg.key.fromMe && !isSelfChat) return;
   if (!isAllowedSender(chatId, msg.key.remoteJidAlt, isSelfChat)) return;
 
-  const text = extractText(msg.message);
+  // normalizeMessageContent unwraps ephemeral / view-once wrappers, so voice notes
+  // sent in chats with disappearing messages on are still recognised.
+  const isVoiceNote = Boolean(normalizeMessageContent(msg.message)?.audioMessage);
+  let voiceLang: VoiceLang = "hi";
+  let text = extractText(msg.message);
+  if (!text && isVoiceNote) {
+    try {
+      const heard = await transcribeVoiceNote(sock, msg);
+      text = heard.text;
+      voiceLang = heard.lang;
+    } catch (err) {
+      console.error("Voice note transcription failed:", err);
+      await sock.sendMessage(chatId, { text: "आवाज़ समझने में समस्या आई, कृपया दोबारा भेजें।" });
+      return;
+    }
+    if (!text) {
+      await sock.sendMessage(chatId, {
+        text: "आवाज़ साफ़ सुनाई नहीं दी, कृपया थोड़ा पास से बोलकर दोबारा भेजें।",
+      });
+      return;
+    }
+  }
   if (!text) return;
 
   // Each phone number gets a stable, unique thread ID from the registry.
@@ -273,6 +369,10 @@ async function handleMessage(
     rememberSentId(sent?.key?.id);
     return sent?.key;
   };
+
+  if (isVoiceNote) {
+    await sendReply(`🎙️ मैंने सुना: “${text}”`).catch(() => {});
+  }
 
   const cmd = text.toLowerCase();
 
@@ -355,6 +455,9 @@ async function handleMessage(
     };
 
     const scheduleFlush = () => {
+      // Voice turns reply with audio only; a streamed text bubble would be left
+      // half-written with a trailing cursor because the final edit is skipped.
+      if (isVoiceNote) return;
       const elapsed = Date.now() - lastEditAt;
       if (!streamedKey || elapsed >= STREAM_EDIT_INTERVAL_MS) {
         if (flushTimer) {
@@ -407,6 +510,21 @@ async function handleMessage(
       finalText = `Agent error: ${result.error?.message ?? "Unknown error"}`;
     } else {
       finalText = result?.reply?.trim() || buildPreview() || "(No response)";
+    }
+
+    if (isVoiceNote) {
+      try {
+        const oggBuffer = await textToOggOpus(finalText, voiceLang);
+        const sentVoice = await sock.sendMessage(chatId, {
+          audio: oggBuffer,
+          mimetype: "audio/ogg; codecs=opus",
+          ptt: true,
+        });
+        rememberSentId(sentVoice?.key?.id);
+        return;
+      } catch (err) {
+        console.error("TTS failed, falling back to text:", err);
+      }
     }
 
     if (streamedKey) {
@@ -505,10 +623,10 @@ async function routineTick() {
       if (times.routine_message_sent && hhmm >= times.routine_message_sent) {
         await fetch(`${eveUrl}/eve/v1/routine-messages/release`, { method: "POST", headers });
       }
-      if (times.routine_checkup_draft && hhmm >= times.routine_checkup_draft) {
+      if (times.routine_checkup_draft && hhmm === times.routine_checkup_draft) {
         await fetch(`${eveUrl}/eve/v1/routine-checkup/draft`, { method: "POST", headers });
       }
-      if (times.routine_checkup_sent && hhmm >= times.routine_checkup_sent) {
+      if (times.routine_checkup_sent && hhmm === times.routine_checkup_sent) {
         await fetch(`${eveUrl}/eve/v1/routine-checkup/draft`, { method: "POST", headers });
         await fetch(`${eveUrl}/eve/v1/routine-checkup/release`, { method: "POST", headers });
       }

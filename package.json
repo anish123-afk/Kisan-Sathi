@@ -15,7 +15,7 @@
     "start": "eve start",
     "test": "vitest run",
     "typecheck": "tsc",
-    "whatsapp": "node whatsapp.ts"
+    "whatsapp": "node --env-file-if-exists=.env.local whatsapp.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.104",
