@@ -1,0 +1,1526 @@
+{
+  "Dhalai": {
+    "latitude": 23.885,
+    "longitude": 91.94
+  },
+  "Mandla": {
+    "latitude": 22.555,
+    "longitude": 80.556
+  },
+  "Hyderabad": {
+    "latitude": 17.391,
+    "longitude": 78.471
+  },
+  "Kalahandi": {
+    "latitude": 19.869,
+    "longitude": 83.1
+  },
+  "Begusarai": {
+    "latitude": 25.503,
+    "longitude": 86.137
+  },
+  "Alappuzha": {
+    "latitude": 9.452,
+    "longitude": 76.415
+  },
+  "Palakad": {
+    "latitude": 10.737,
+    "longitude": 76.662
+  },
+  "Kurukshetra": {
+    "latitude": 30.072,
+    "longitude": 76.81
+  },
+  "Sirsa": {
+    "latitude": 29.634,
+    "longitude": 74.909
+  },
+  "Narsinghpur": {
+    "latitude": 22.974,
+    "longitude": 79.039
+  },
+  "Phalodi": {
+    "latitude": 27.131,
+    "longitude": 72.368
+  },
+  "Ganganagar": {
+    "latitude": 29.345,
+    "longitude": 73.507
+  },
+  "Bundi": {
+    "latitude": 25.503,
+    "longitude": 75.814
+  },
+  "Baran": {
+    "latitude": 25.085,
+    "longitude": 76.647
+  },
+  "Thiruchirappalli": {
+    "latitude": 11.066,
+    "longitude": 78.529
+  },
+  "Hanumangarh": {
+    "latitude": 29.125,
+    "longitude": 74.491
+  },
+  "NTR": {
+    "latitude": 16.506,
+    "longitude": 80.648
+  },
+  "Jhalawar": {
+    "latitude": 24.485,
+    "longitude": 76.332
+  },
+  "Jalore": {
+    "latitude": 25.062,
+    "longitude": 72.198
+  },
+  "Dewas": {
+    "latitude": 22.601,
+    "longitude": 76.447
+  },
+  "Kottayam": {
+    "latitude": 9.66,
+    "longitude": 76.651
+  },
+  "Bolangir": {
+    "latitude": 20.587,
+    "longitude": 83.174
+  },
+  "Jammu": {
+    "latitude": 32.728,
+    "longitude": 74.831
+  },
+  "Jangaon": {
+    "latitude": 17.725,
+    "longitude": 79.152
+  },
+  "Thiruvananthapuram": {
+    "latitude": 8.59,
+    "longitude": 77.045
+  },
+  "Patiala": {
+    "latitude": 30.29,
+    "longitude": 76.327
+  },
+  "Ropar (Rupnagar)": {
+    "latitude": 31.108,
+    "longitude": 76.52
+  },
+  "Chamarajanagar": {
+    "latitude": 11.96,
+    "longitude": 77.11
+  },
+  "Bagalkot": {
+    "latitude": 16.171,
+    "longitude": 75.636
+  },
+  "Porbandar": {
+    "latitude": 21.6,
+    "longitude": 69.836
+  },
+  "Kallakurichi": {
+    "latitude": 11.74,
+    "longitude": 78.96
+  },
+  "Thiruppur": {
+    "latitude": 10.892,
+    "longitude": 77.503
+  },
+  "Thirssur": {
+    "latitude": 10.449,
+    "longitude": 76.269
+  },
+  "Erode": {
+    "latitude": 11.545,
+    "longitude": 77.406
+  },
+  "Dharmapuri": {
+    "latitude": 12.15,
+    "longitude": 78.054
+  },
+  "Jhabua": {
+    "latitude": 22.767,
+    "longitude": 74.59
+  },
+  "Dindigul": {
+    "latitude": 10.401,
+    "longitude": 77.828
+  },
+  "Kancheepuram": {
+    "latitude": 12.718,
+    "longitude": 79.982
+  },
+  "Krishnagiri": {
+    "latitude": 12.653,
+    "longitude": 78.042
+  },
+  "Ranga Reddy": {
+    "latitude": 17.317,
+    "longitude": 77.926
+  },
+  "Mayiladuthurai": {
+    "latitude": 11.1,
+    "longitude": 79.65
+  },
+  "Madurai": {
+    "latitude": 9.855,
+    "longitude": 77.888
+  },
+  "Namakkal": {
+    "latitude": 11.311,
+    "longitude": 78.144
+  },
+  "Thanjavur": {
+    "latitude": 10.779,
+    "longitude": 79.17
+  },
+  "Balaghat": {
+    "latitude": 21.915,
+    "longitude": 80.372
+  },
+  "Indore": {
+    "latitude": 22.699,
+    "longitude": 75.891
+  },
+  "Perambalur": {
+    "latitude": 11.256,
+    "longitude": 78.911
+  },
+  "Salem": {
+    "latitude": 11.746,
+    "longitude": 78.123
+  },
+  "Ranipet": {
+    "latitude": 12.927,
+    "longitude": 79.333
+  },
+  "Karimnagar": {
+    "latitude": 18.471,
+    "longitude": 79.227
+  },
+  "Theni": {
+    "latitude": 9.887,
+    "longitude": 77.434
+  },
+  "Tirunelveli": {
+    "latitude": 8.749,
+    "longitude": 77.514
+  },
+  "Thiruvannamalai": {
+    "latitude": 12.378,
+    "longitude": 78.989
+  },
+  "Tiruvarur": {
+    "latitude": 10.694,
+    "longitude": 79.511
+  },
+  "Nagarkurnool": {
+    "latitude": 16.483,
+    "longitude": 78.324
+  },
+  "Coimbatore": {
+    "latitude": 10.978,
+    "longitude": 76.976
+  },
+  "Pudukkottai": {
+    "latitude": 10.423,
+    "longitude": 78.887
+  },
+  "Cuddalore": {
+    "latitude": 11.523,
+    "longitude": 79.567
+  },
+  "Karur": {
+    "latitude": 10.931,
+    "longitude": 78.035
+  },
+  "Kolhapur": {
+    "latitude": 16.669,
+    "longitude": 74.084
+  },
+  "Bankura": {
+    "latitude": 23.21,
+    "longitude": 87.126
+  },
+  "Sivagangai": {
+    "latitude": 9.934,
+    "longitude": 78.642
+  },
+  "Virudhunagar": {
+    "latitude": 9.445,
+    "longitude": 77.874
+  },
+  "Chengalpet": {
+    "latitude": 12.681,
+    "longitude": 79.988
+  },
+  "Kannyiakumari": {
+    "latitude": 8.088,
+    "longitude": 77.538
+  },
+  "Akola": {
+    "latitude": 20.709,
+    "longitude": 76.982
+  },
+  "Beed": {
+    "latitude": 18.97,
+    "longitude": 75.935
+  },
+  "Buldhana": {
+    "latitude": 20.577,
+    "longitude": 76.372
+  },
+  "Chattrapati Sambhajinagar": {
+    "latitude": 19.876,
+    "longitude": 75.343
+  },
+  "Jalgaon": {
+    "latitude": 20.991,
+    "longitude": 75.409
+  },
+  "Jalna": {
+    "latitude": 19.65,
+    "longitude": 75.935
+  },
+  "Surat": {
+    "latitude": 21.269,
+    "longitude": 73.066
+  },
+  "Banaskanth": {
+    "latitude": 24.172,
+    "longitude": 72.434
+  },
+  "Sagar": {
+    "latitude": 23.889,
+    "longitude": 78.759
+  },
+  "Villupuram": {
+    "latitude": 11.847,
+    "longitude": 79.229
+  },
+  "Latur": {
+    "latitude": 18.255,
+    "longitude": 76.729
+  },
+  "Vellore": {
+    "latitude": 12.855,
+    "longitude": 78.906
+  },
+  "Thirupathur": {
+    "latitude": 12.497,
+    "longitude": 78.568
+  },
+  "Mumbai": {
+    "latitude": 18.957,
+    "longitude": 72.856
+  },
+  "Nagpur": {
+    "latitude": 21.156,
+    "longitude": 79.098
+  },
+  "Dharashiv": {
+    "latitude": 18.243,
+    "longitude": 76.113
+  },
+  "Etah": {
+    "latitude": 27.509,
+    "longitude": 78.767
+  },
+  "Mirzapur": {
+    "latitude": 25.021,
+    "longitude": 82.627
+  },
+  "West District": {
+    "latitude": 27.343,
+    "longitude": 88.181
+  },
+  "Bulandshahar": {
+    "latitude": 28.393,
+    "longitude": 77.978
+  },
+  "Khandwa": {
+    "latitude": 21.916,
+    "longitude": 76.56
+  },
+  "Rajgarh": {
+    "latitude": 23.83,
+    "longitude": 76.734
+  },
+  "Shivpuri": {
+    "latitude": 25.38,
+    "longitude": 77.799
+  },
+  "Bhind": {
+    "latitude": 26.509,
+    "longitude": 78.716
+  },
+  "Jabalpur": {
+    "latitude": 23.299,
+    "longitude": 80.018
+  },
+  "Chhatarpur": {
+    "latitude": 24.778,
+    "longitude": 79.616
+  },
+  "Chhindwara": {
+    "latitude": 22.12,
+    "longitude": 78.902
+  },
+  "Dindori": {
+    "latitude": 23.001,
+    "longitude": 80.994
+  },
+  "Seoni": {
+    "latitude": 22.312,
+    "longitude": 79.698
+  },
+  "Shehdol": {
+    "latitude": 23.725,
+    "longitude": 81.439
+  },
+  "Narmada": {
+    "latitude": 21.753,
+    "longitude": 73.653
+  },
+  "Rewa": {
+    "latitude": 24.762,
+    "longitude": 81.528
+  },
+  "Kheda": {
+    "latitude": 22.924,
+    "longitude": 73.097
+  },
+  "Dahod": {
+    "latitude": 22.842,
+    "longitude": 74.121
+  },
+  "Anand": {
+    "latitude": 22.437,
+    "longitude": 72.825
+  },
+  "Nashik": {
+    "latitude": 20.253,
+    "longitude": 74.003
+  },
+  "Gandhinagar": {
+    "latitude": 23.252,
+    "longitude": 72.658
+  },
+  "Mehsana": {
+    "latitude": 23.702,
+    "longitude": 72.507
+  },
+  "Rajkot": {
+    "latitude": 22.306,
+    "longitude": 70.786
+  },
+  "Morbi": {
+    "latitude": 22.817,
+    "longitude": 70.837
+  },
+  "Surendranagar": {
+    "latitude": 22.78,
+    "longitude": 71.531
+  },
+  "Jamnagar": {
+    "latitude": 22.169,
+    "longitude": 69.974
+  },
+  "Botad": {
+    "latitude": 22.17,
+    "longitude": 71.668
+  },
+  "Amreli": {
+    "latitude": 21.401,
+    "longitude": 71.22
+  },
+  "Bidar": {
+    "latitude": 17.931,
+    "longitude": 77.259
+  },
+  "Siddharth Nagar": {
+    "latitude": 27.261,
+    "longitude": 82.908
+  },
+  "Sangareddy": {
+    "latitude": 17.624,
+    "longitude": 78.086
+  },
+  "Bhadradri Kothagudem": {
+    "latitude": 17.556,
+    "longitude": 80.619
+  },
+  "Rajanna Siricilla": {
+    "latitude": 18.39,
+    "longitude": 78.81
+  },
+  "Prakasam": {
+    "latitude": 15.568,
+    "longitude": 79.342
+  },
+  "Kurnool": {
+    "latitude": 15.5,
+    "longitude": 78.006
+  },
+  "Gadag": {
+    "latitude": 15.253,
+    "longitude": 75.672
+  },
+  "Pune": {
+    "latitude": 18.585,
+    "longitude": 73.993
+  },
+  "Lalitpur": {
+    "latitude": 24.687,
+    "longitude": 78.412
+  },
+  "Shahjahanpur": {
+    "latitude": 27.884,
+    "longitude": 79.912
+  },
+  "Sitapur": {
+    "latitude": 27.575,
+    "longitude": 80.664
+  },
+  "Varanasi": {
+    "latitude": 25.388,
+    "longitude": 82.891
+  },
+  "North 24 Parganas": {
+    "latitude": 22.74,
+    "longitude": 88.751
+  },
+  "Haridwar": {
+    "latitude": 29.889,
+    "longitude": 77.97
+  },
+  "Raigad": {
+    "latitude": 18.515,
+    "longitude": 73.182
+  },
+  "Ahilyanagar": {
+    "latitude": 19.094,
+    "longitude": 74.749
+  },
+  "Balod": {
+    "latitude": 20.73,
+    "longitude": 81.2
+  },
+  "Patan": {
+    "latitude": 23.738,
+    "longitude": 71.583
+  },
+  "Udhampur": {
+    "latitude": 32.881,
+    "longitude": 75.321
+  },
+  "Khairagarh Chhuikhadan Gandai": {
+    "latitude": 21.42,
+    "longitude": 80.98
+  },
+  "Darrang": {
+    "latitude": 26.407,
+    "longitude": 91.963
+  },
+  "Sangli": {
+    "latitude": 17.119,
+    "longitude": 74.604
+  },
+  "Durg": {
+    "latitude": 20.778,
+    "longitude": 81.221
+  },
+  "Satara": {
+    "latitude": 17.741,
+    "longitude": 74.118
+  },
+  "Solapur": {
+    "latitude": 17.787,
+    "longitude": 75.469
+  },
+  "Nagapattinam": {
+    "latitude": 11.144,
+    "longitude": 79.725
+  },
+  "Annamayya": {
+    "latitude": 14.05,
+    "longitude": 78.4
+  },
+  "Kamrup": {
+    "latitude": 26.001,
+    "longitude": 91.289
+  },
+  "Thenkasi": {
+    "latitude": 8.96,
+    "longitude": 77.3
+  },
+  "The Nilgiris": {
+    "latitude": 11.452,
+    "longitude": 76.68
+  },
+  "Navsari": {
+    "latitude": 20.753,
+    "longitude": 73.15
+  },
+  "Bhagalpur": {
+    "latitude": 25.264,
+    "longitude": 87.116
+  },
+  "Banka": {
+    "latitude": 24.853,
+    "longitude": 86.847
+  },
+  "Gaya": {
+    "latitude": 24.729,
+    "longitude": 84.99
+  },
+  "Medinipur(E)": {
+    "latitude": 21.954,
+    "longitude": 87.803
+  },
+  "Chhota Udaipur": {
+    "latitude": 22.3,
+    "longitude": 74.0
+  },
+  "East Champaran/ Motihari": {
+    "latitude": 26.608,
+    "longitude": 84.952
+  },
+  "Bahraich": {
+    "latitude": 27.571,
+    "longitude": 81.598
+  },
+  "Bareilly": {
+    "latitude": 28.44,
+    "longitude": 79.422
+  },
+  "Barabanki": {
+    "latitude": 26.94,
+    "longitude": 81.19
+  },
+  "Thiruvallur": {
+    "latitude": 13.313,
+    "longitude": 80.107
+  },
+  "Kakinada": {
+    "latitude": 16.989,
+    "longitude": 82.247
+  },
+  "Bengaluru South": {
+    "latitude": 12.971,
+    "longitude": 77.594
+  },
+  "Palnadu": {
+    "latitude": 16.25,
+    "longitude": 80.05
+  },
+  "Srikakulam": {
+    "latitude": 18.571,
+    "longitude": 83.885
+  },
+  "Badwani": {
+    "latitude": 21.839,
+    "longitude": 74.98
+  },
+  "Ghazipur": {
+    "latitude": 25.623,
+    "longitude": 83.601
+  },
+  "Khargone": {
+    "latitude": 21.935,
+    "longitude": 75.774
+  },
+  "Baghpat": {
+    "latitude": 29.09,
+    "longitude": 77.309
+  },
+  "Anakapally": {
+    "latitude": 17.685,
+    "longitude": 83.007
+  },
+  "Dr.B.R.A.Konaseema": {
+    "latitude": 16.578,
+    "longitude": 82.006
+  },
+  "Polavaram": {
+    "latitude": 17.0,
+    "longitude": 81.4
+  },
+  "Rampur": {
+    "latitude": 28.807,
+    "longitude": 79.149
+  },
+  "Badaun": {
+    "latitude": 28.167,
+    "longitude": 78.886
+  },
+  "Ayodhya": {
+    "latitude": 26.64,
+    "longitude": 82.078
+  },
+  "Firozabad": {
+    "latitude": 27.175,
+    "longitude": 78.545
+  },
+  "Amethi": {
+    "latitude": 26.155,
+    "longitude": 81.81
+  },
+  "Sangrur": {
+    "latitude": 30.155,
+    "longitude": 75.874
+  },
+  "North Tripura": {
+    "latitude": 24.123,
+    "longitude": 92.194
+  },
+  "Junagarh": {
+    "latitude": 21.248,
+    "longitude": 70.457
+  },
+  "Paschim Bardhaman": {
+    "latitude": 23.673,
+    "longitude": 86.952
+  },
+  "Mandi": {
+    "latitude": 31.61,
+    "longitude": 76.999
+  },
+  "Darjeeling": {
+    "latitude": 26.931,
+    "longitude": 88.32
+  },
+  "Hissar": {
+    "latitude": 29.221,
+    "longitude": 75.808
+  },
+  "Siddipet": {
+    "latitude": 18.104,
+    "longitude": 78.852
+  },
+  "Alirajpur": {
+    "latitude": 22.226,
+    "longitude": 74.329
+  },
+  "Shajapur": {
+    "latitude": 23.793,
+    "longitude": 76.128
+  },
+  "Puruliya": {
+    "latitude": 23.265,
+    "longitude": 86.499
+  },
+  "Gwalior": {
+    "latitude": 26.03,
+    "longitude": 78.154
+  },
+  "Jalandhar": {
+    "latitude": 31.125,
+    "longitude": 75.56
+  },
+  "Kanker": {
+    "latitude": 20.215,
+    "longitude": 81.236
+  },
+  "Asifabad": {
+    "latitude": 19.36,
+    "longitude": 79.29
+  },
+  "Malappuram": {
+    "latitude": 11.095,
+    "longitude": 76.12
+  },
+  "Hardoi": {
+    "latitude": 27.396,
+    "longitude": 80.131
+  },
+  "Ramanathapuram": {
+    "latitude": 9.35,
+    "longitude": 78.586
+  },
+  "Thoothukudi": {
+    "latitude": 8.99,
+    "longitude": 77.98
+  },
+  "Rajouri": {
+    "latitude": 33.292,
+    "longitude": 74.35
+  },
+  "Kota": {
+    "latitude": 25.015,
+    "longitude": 76.002
+  },
+  "Udaipur": {
+    "latitude": 24.363,
+    "longitude": 73.718
+  },
+  "Dhenkanal": {
+    "latitude": 20.813,
+    "longitude": 85.519
+  },
+  "Gonda": {
+    "latitude": 27.08,
+    "longitude": 81.988
+  },
+  "Hooghly": {
+    "latitude": 22.873,
+    "longitude": 88.171
+  },
+  "North and Middle Andaman ": {
+    "latitude": 13.214,
+    "longitude": 92.943
+  },
+  "North Goa": {
+    "latitude": 15.535,
+    "longitude": 73.93
+  },
+  "Mancherial": {
+    "latitude": 18.871,
+    "longitude": 79.444
+  },
+  "Sri Sathya Sai": {
+    "latitude": 14.0,
+    "longitude": 77.7
+  },
+  "Ambala": {
+    "latitude": 30.331,
+    "longitude": 77.037
+  },
+  "Fatehgarh": {
+    "latitude": 27.39,
+    "longitude": 79.58
+  },
+  "Ariyalur": {
+    "latitude": 11.17,
+    "longitude": 79.264
+  },
+  "Udhamsinghnagar": {
+    "latitude": 28.957,
+    "longitude": 79.632
+  },
+  "Chittor": {
+    "latitude": 13.482,
+    "longitude": 78.947
+  },
+  "Bhavnagar": {
+    "latitude": 21.617,
+    "longitude": 71.947
+  },
+  "Mahendragarh-Narnaul": {
+    "latitude": 28.272,
+    "longitude": 76.151
+  },
+  "Cuttack": {
+    "latitude": 20.545,
+    "longitude": 85.813
+  },
+  "Tonk": {
+    "latitude": 26.135,
+    "longitude": 75.66
+  },
+  "Gurdaspur": {
+    "latitude": 31.905,
+    "longitude": 75.335
+  },
+  "Hoshiarpur": {
+    "latitude": 31.652,
+    "longitude": 75.829
+  },
+  "Ludhiana": {
+    "latitude": 30.839,
+    "longitude": 75.899
+  },
+  "Gajapati": {
+    "latitude": 19.22,
+    "longitude": 84.187
+  },
+  "Ganjam": {
+    "latitude": 19.589,
+    "longitude": 84.723
+  },
+  "Boudh": {
+    "latitude": 20.724,
+    "longitude": 84.136
+  },
+  "Sundergarh": {
+    "latitude": 22.166,
+    "longitude": 84.754
+  },
+  "Mayurbhanja": {
+    "latitude": 21.893,
+    "longitude": 86.411
+  },
+  "Gurgaon": {
+    "latitude": 28.416,
+    "longitude": 76.936
+  },
+  "Kathua": {
+    "latitude": 32.56,
+    "longitude": 75.6
+  },
+  "Shivamogga": {
+    "latitude": 14.001,
+    "longitude": 75.159
+  },
+  "Sounth 24 Parganas": {
+    "latitude": 22.252,
+    "longitude": 88.386
+  },
+  "Khiri (Lakhimpur)": {
+    "latitude": 27.949,
+    "longitude": 80.782
+  },
+  "Anantnag": {
+    "latitude": 33.766,
+    "longitude": 75.308
+  },
+  "Betul": {
+    "latitude": 21.9,
+    "longitude": 77.872
+  },
+  "Shamli": {
+    "latitude": 29.448,
+    "longitude": 77.31
+  },
+  "Idukki": {
+    "latitude": 9.898,
+    "longitude": 77.001
+  },
+  "Chandigarh": {
+    "latitude": 30.728,
+    "longitude": 76.778
+  },
+  "Bargarh": {
+    "latitude": 21.399,
+    "longitude": 83.629
+  },
+  "Unokoti": {
+    "latitude": 24.08,
+    "longitude": 92.05
+  },
+  "Ujjain": {
+    "latitude": 23.341,
+    "longitude": 75.677
+  },
+  "Jaipur": {
+    "latitude": 26.963,
+    "longitude": 75.792
+  },
+  "Bhopal": {
+    "latitude": 23.271,
+    "longitude": 77.396
+  },
+  "Aurangabad": {
+    "latitude": 19.876,
+    "longitude": 75.343
+  },
+  "Vidisha": {
+    "latitude": 23.944,
+    "longitude": 77.813
+  },
+  "Katni": {
+    "latitude": 23.709,
+    "longitude": 80.401
+  },
+  "Bhojpur": {
+    "latitude": 25.466,
+    "longitude": 84.549
+  },
+  "Buxar": {
+    "latitude": 25.516,
+    "longitude": 84.154
+  },
+  "Tinsukia": {
+    "latitude": 27.546,
+    "longitude": 95.587
+  },
+  "Morena": {
+    "latitude": 26.414,
+    "longitude": 77.869
+  },
+  "Narmadapuram": {
+    "latitude": 22.568,
+    "longitude": 78.04
+  },
+  "Raisen": {
+    "latitude": 23.235,
+    "longitude": 78.289
+  },
+  "Dhar": {
+    "latitude": 22.491,
+    "longitude": 75.156
+  },
+  "Mandsaur": {
+    "latitude": 24.096,
+    "longitude": 75.239
+  },
+  "Supaul": {
+    "latitude": 26.276,
+    "longitude": 86.824
+  },
+  "Ahmedabad": {
+    "latitude": 22.787,
+    "longitude": 72.308
+  },
+  "Shravasti": {
+    "latitude": 27.51,
+    "longitude": 82.05
+  },
+  "Tarntaran": {
+    "latitude": 31.336,
+    "longitude": 74.835
+  },
+  "Mohali": {
+    "latitude": 30.806,
+    "longitude": 76.645
+  },
+  "Nalgonda": {
+    "latitude": 17.065,
+    "longitude": 79.3
+  },
+  "Auraiya": {
+    "latitude": 26.47,
+    "longitude": 79.51
+  },
+  "Sonipat": {
+    "latitude": 29.019,
+    "longitude": 76.968
+  },
+  "Jagatsinghpur": {
+    "latitude": 20.203,
+    "longitude": 86.37
+  },
+  "Medchal Malkajgiri": {
+    "latitude": 17.63,
+    "longitude": 78.48
+  },
+  "Amritsar": {
+    "latitude": 31.759,
+    "longitude": 74.783
+  },
+  "Gir Somnath": {
+    "latitude": 20.9,
+    "longitude": 70.4
+  },
+  "Khammam": {
+    "latitude": 17.586,
+    "longitude": 80.672
+  },
+  "Mon": {
+    "latitude": 26.737,
+    "longitude": 95.017
+  },
+  "Nandyal": {
+    "latitude": 15.48,
+    "longitude": 78.48
+  },
+  "Sidhi": {
+    "latitude": 24.266,
+    "longitude": 81.693
+  },
+  "Pali": {
+    "latitude": 25.673,
+    "longitude": 73.453
+  },
+  "Beawar": {
+    "latitude": 26.1,
+    "longitude": 74.32
+  },
+  "Raigarh": {
+    "latitude": 22.153,
+    "longitude": 83.306
+  },
+  "Bikaner": {
+    "latitude": 28.109,
+    "longitude": 73.277
+  },
+  "Gadchiroli": {
+    "latitude": 19.684,
+    "longitude": 80.136
+  },
+  "Amarawati": {
+    "latitude": 21.053,
+    "longitude": 77.786
+  },
+  "Narayanpur": {
+    "latitude": 19.498,
+    "longitude": 81.146
+  },
+  "Nanded": {
+    "latitude": 18.951,
+    "longitude": 77.455
+  },
+  "Fatehpur": {
+    "latitude": 25.92,
+    "longitude": 80.81
+  },
+  "Chitrakut": {
+    "latitude": 25.2,
+    "longitude": 81.096
+  },
+  "Farukhabad": {
+    "latitude": 27.387,
+    "longitude": 79.588
+  },
+  "Jalaun (Orai)": {
+    "latitude": 25.99,
+    "longitude": 79.45
+  },
+  "Sheopur": {
+    "latitude": 25.704,
+    "longitude": 76.97
+  },
+  "Tikamgarh": {
+    "latitude": 24.891,
+    "longitude": 79.016
+  },
+  "Sabarkantha": {
+    "latitude": 23.55,
+    "longitude": 73.164
+  },
+  "Chitradurga": {
+    "latitude": 14.106,
+    "longitude": 76.475
+  },
+  "Bilaspur": {
+    "latitude": 22.374,
+    "longitude": 81.872
+  },
+  "Kollam": {
+    "latitude": 8.961,
+    "longitude": 76.914
+  },
+  "Valsad": {
+    "latitude": 20.431,
+    "longitude": 73.242
+  },
+  "Kachchh": {
+    "latitude": 23.516,
+    "longitude": 69.619
+  },
+  "Vijayapura": {
+    "latitude": 16.83,
+    "longitude": 75.71
+  },
+  "Ghaziabad": {
+    "latitude": 28.757,
+    "longitude": 77.575
+  },
+  "Tirupathi": {
+    "latitude": 13.628,
+    "longitude": 79.419
+  },
+  "Palghar": {
+    "latitude": 19.696,
+    "longitude": 72.765
+  },
+  "Warangal": {
+    "latitude": 17.979,
+    "longitude": 79.889
+  },
+  "Markapuram": {
+    "latitude": 15.736,
+    "longitude": 79.268
+  },
+  "SPSR Nellore": {
+    "latitude": 14.446,
+    "longitude": 79.743
+  },
+  "Kanpur": {
+    "latitude": 26.298,
+    "longitude": 80.325
+  },
+  "Meerut": {
+    "latitude": 29.021,
+    "longitude": 77.787
+  },
+  "Shopian": {
+    "latitude": 33.702,
+    "longitude": 74.819
+  },
+  "Kannur": {
+    "latitude": 11.978,
+    "longitude": 75.532
+  },
+  "Yavatmal": {
+    "latitude": 20.274,
+    "longitude": 78.098
+  },
+  "Chandauli": {
+    "latitude": 24.943,
+    "longitude": 83.212
+  },
+  "Gorakhpur": {
+    "latitude": 26.68,
+    "longitude": 83.366
+  },
+  "Mathura": {
+    "latitude": 27.596,
+    "longitude": 77.601
+  },
+  "East Godavari": {
+    "latitude": 17.25,
+    "longitude": 82.021
+  },
+  "Muzaffarnagar": {
+    "latitude": 29.431,
+    "longitude": 77.478
+  },
+  "Sonbhadra": {
+    "latitude": 24.385,
+    "longitude": 83.061
+  },
+  "Khurda": {
+    "latitude": 20.158,
+    "longitude": 85.52
+  },
+  "Bijapur": {
+    "latitude": 18.878,
+    "longitude": 80.785
+  },
+  "Jaunpur": {
+    "latitude": 25.711,
+    "longitude": 82.568
+  },
+  "Lucknow": {
+    "latitude": 26.843,
+    "longitude": 80.907
+  },
+  "Sepahijala": {
+    "latitude": 23.68,
+    "longitude": 91.35
+  },
+  "Ananthapuramu": {
+    "latitude": 14.761,
+    "longitude": 77.508
+  },
+  "Deeg": {
+    "latitude": 27.47,
+    "longitude": 77.33
+  },
+  "Balotra": {
+    "latitude": 25.83,
+    "longitude": 72.24
+  },
+  "Ernakulam": {
+    "latitude": 10.053,
+    "longitude": 76.478
+  },
+  "Hanumakonda": {
+    "latitude": 17.98,
+    "longitude": 79.59
+  },
+  "Narayanpet": {
+    "latitude": 16.74,
+    "longitude": 77.5
+  },
+  "Kanpur Dehat": {
+    "latitude": 26.437,
+    "longitude": 79.862
+  },
+  "Angul": {
+    "latitude": 20.866,
+    "longitude": 84.9
+  },
+  "Banda": {
+    "latitude": 25.48,
+    "longitude": 80.34
+  },
+  "Bhadrak": {
+    "latitude": 20.935,
+    "longitude": 86.738
+  },
+  "Ashoknagar": {
+    "latitude": 24.615,
+    "longitude": 77.883
+  },
+  "Burhanpur": {
+    "latitude": 21.36,
+    "longitude": 76.378
+  },
+  "Damoh": {
+    "latitude": 23.868,
+    "longitude": 79.534
+  },
+  "Rohtas": {
+    "latitude": 25.022,
+    "longitude": 84.035
+  },
+  "Surajpur": {
+    "latitude": 23.22,
+    "longitude": 82.85
+  },
+  "Karnal": {
+    "latitude": 29.702,
+    "longitude": 76.917
+  },
+  "Mahbubnagar": {
+    "latitude": 16.479,
+    "longitude": 78.162
+  },
+  "Puri": {
+    "latitude": 19.958,
+    "longitude": 85.833
+  },
+  "Kozhikode(Calicut)": {
+    "latitude": 11.48,
+    "longitude": 75.834
+  },
+  "Churu": {
+    "latitude": 28.448,
+    "longitude": 74.637
+  },
+  "Baramulla": {
+    "latitude": 34.139,
+    "longitude": 74.388
+  },
+  "Kupwara": {
+    "latitude": 34.542,
+    "longitude": 74.271
+  },
+  "Adilabad": {
+    "latitude": 19.359,
+    "longitude": 78.679
+  },
+  "Suryapet": {
+    "latitude": 17.14,
+    "longitude": 79.62
+  },
+  "Azamgarh": {
+    "latitude": 26.072,
+    "longitude": 83.186
+  },
+  "Ratlam": {
+    "latitude": 23.352,
+    "longitude": 74.952
+  },
+  "Niwadi": {
+    "latitude": 25.0,
+    "longitude": 78.85
+  },
+  "Ambedkarnagar": {
+    "latitude": 26.41,
+    "longitude": 82.54
+  },
+  "Balrampur": {
+    "latitude": 27.43,
+    "longitude": 82.18
+  },
+  "Unnao": {
+    "latitude": 26.537,
+    "longitude": 80.49
+  },
+  "Chandrapur": {
+    "latitude": 20.168,
+    "longitude": 79.444
+  },
+  "Kasargod": {
+    "latitude": 12.435,
+    "longitude": 75.177
+  },
+  "Raebarelli": {
+    "latitude": 26.208,
+    "longitude": 81.278
+  },
+  "Hamirpur": {
+    "latitude": 31.673,
+    "longitude": 76.523
+  },
+  "Anupur": {
+    "latitude": 23.044,
+    "longitude": 81.773
+  },
+  "Eluru": {
+    "latitude": 16.71,
+    "longitude": 81.1
+  },
+  "Bapatla": {
+    "latitude": 15.9,
+    "longitude": 80.47
+  },
+  "Lakhimpur": {
+    "latitude": 27.202,
+    "longitude": 94.126
+  },
+  "Ajmer": {
+    "latitude": 26.25,
+    "longitude": 74.788
+  },
+  "Keonjhar": {
+    "latitude": 21.513,
+    "longitude": 85.664
+  },
+  "Pandhurna": {
+    "latitude": 21.6,
+    "longitude": 78.52
+  },
+  "Kannuj": {
+    "latitude": 27.06,
+    "longitude": 79.92
+  },
+  "Datia": {
+    "latitude": 25.739,
+    "longitude": 78.512
+  },
+  "Surguja": {
+    "latitude": 23.448,
+    "longitude": 83.204
+  },
+  "Maihar": {
+    "latitude": 24.27,
+    "longitude": 80.76
+  },
+  "Balasore": {
+    "latitude": 21.412,
+    "longitude": 86.776
+  },
+  "Amroha": {
+    "latitude": 28.876,
+    "longitude": 78.284
+  },
+  "Jhansi": {
+    "latitude": 25.587,
+    "longitude": 79.149
+  },
+  "Visakhapatnam": {
+    "latitude": 17.85,
+    "longitude": 82.68
+  },
+  "Umariya": {
+    "latitude": 23.493,
+    "longitude": 81.012
+  },
+  "Balodabazar": {
+    "latitude": 21.66,
+    "longitude": 82.16
+  },
+  "Harda": {
+    "latitude": 22.226,
+    "longitude": 77.114
+  },
+  "Barmer": {
+    "latitude": 25.73,
+    "longitude": 71.473
+  },
+  "Bhandara": {
+    "latitude": 21.087,
+    "longitude": 79.773
+  },
+  "Gondiya": {
+    "latitude": 21.224,
+    "longitude": 80.272
+  },
+  "Hingoli": {
+    "latitude": 19.593,
+    "longitude": 77.193
+  },
+  "Nirmal": {
+    "latitude": 19.1,
+    "longitude": 78.34
+  },
+  "YSR Kadapa": {
+    "latitude": 14.47,
+    "longitude": 78.795
+  },
+  "Etawah": {
+    "latitude": 26.805,
+    "longitude": 79.132
+  },
+  "Guntur": {
+    "latitude": 16.337,
+    "longitude": 80.246
+  },
+  "Pratapgarh": {
+    "latitude": 24.034,
+    "longitude": 74.71
+  },
+  "Prayagraj": {
+    "latitude": 25.473,
+    "longitude": 81.878
+  },
+  "Maharajganj": {
+    "latitude": 27.236,
+    "longitude": 83.567
+  },
+  "Peddapalli": {
+    "latitude": 18.615,
+    "longitude": 79.38
+  },
+  "Mansa": {
+    "latitude": 29.971,
+    "longitude": 75.464
+  },
+  "Kushinagar": {
+    "latitude": 26.906,
+    "longitude": 83.891
+  },
+  "Jogulamba Gadwal": {
+    "latitude": 16.23,
+    "longitude": 77.8
+  },
+  "Panna": {
+    "latitude": 24.392,
+    "longitude": 80.159
+  },
+  "Muzaffarpur": {
+    "latitude": 26.108,
+    "longitude": 85.411
+  },
+  "Raipur": {
+    "latitude": 21.537,
+    "longitude": 81.993
+  },
+  "Jhunjhunu": {
+    "latitude": 28.044,
+    "longitude": 75.552
+  },
+  "Bhupalapally": {
+    "latitude": 18.438,
+    "longitude": 79.864
+  },
+  "Dungarpur": {
+    "latitude": 23.716,
+    "longitude": 73.855
+  },
+  "Chittorgarh": {
+    "latitude": 24.791,
+    "longitude": 74.498
+  },
+  "Satna": {
+    "latitude": 24.529,
+    "longitude": 80.826
+  },
+  "Saharanpur": {
+    "latitude": 29.897,
+    "longitude": 77.486
+  },
+  "Kandhamal": {
+    "latitude": 20.212,
+    "longitude": 84.101
+  },
+  "Basti": {
+    "latitude": 26.794,
+    "longitude": 82.637
+  },
+  "Parvathipuram Manyam": {
+    "latitude": 18.78,
+    "longitude": 83.43
+  },
+  "Fazilka": {
+    "latitude": 30.4,
+    "longitude": 74.03
+  },
+  "Sirohi": {
+    "latitude": 24.731,
+    "longitude": 72.782
+  },
+  "Krishna": {
+    "latitude": 16.647,
+    "longitude": 80.746
+  },
+  "Champawat": {
+    "latitude": 29.312,
+    "longitude": 80.075
+  }
+}

@@ -55,6 +55,12 @@ second and caches results on disk in `.eve/cache/geocode/` (30 days). Results
 outside India are rejected, and the tools return `ambiguous` or `not_found`
 instead of guessing coordinates.
 
+`get_nearest_district` sends a User-Agent on its OSRM requests, read from
+`OSRM_USER_AGENT` and falling back to `NOMINATIM_USER_AGENT` when unset. When
+called with `candidate_districts`, it checks only those districts, rate-limits
+OSRM to one request per second, and returns `distance_method` plus
+`skipped_candidates`.
+
 The irrigation skill (`agent/skills/irrigation`) uses
 `get_precipitation_probability` for every watering question.
 
