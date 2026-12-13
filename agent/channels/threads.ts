@@ -1,8 +1,21 @@
-import { defineChannel, POST } from "eve/channels";
+import { defineChannel, GET, POST } from "eve/channels";
 import { parseAnswers } from "eve/client";
 import { SessionNotActiveError } from "eve/sessions";
 import { deleteUserProfile } from "../lib/user-profile-db";
 import { deleteThreadHistory, handleOnboardingStep } from "../lib/sqlite-memory";
+import {
+  CHECKUP_PROMPT_TEXT,
+  claimMessage,
+  getReadyMessages,
+  handleCheckupReply,
+  hasDraftToday,
+  listActiveThreads,
+  markMessageFailed,
+  markMessageSent,
+  releaseDraftedMessages,
+  saveDraftedMessage,
+  setAwaitingCheckup,
+} from "../lib/routine-queue";
 
 function threadAuth(threadId: string) {
   return {
@@ -30,13 +43,15 @@ export default defineChannel({
       const auth = threadAuth(threadId);
 
       if (body.answers === undefined && typeof body.message === "string" && body.message.trim().length > 0) {
-        const onboarding = handleOnboardingStep(threadId, body.message);
-        if (onboarding.handled) {
+        const checkup = handleCheckupReply(threadId, body.message);
+        const onboarding = checkup.handled ? null : handleOnboardingStep(threadId, body.message);
+        const replyText = checkup.handled ? checkup.reply : onboarding?.handled ? onboarding.reply : null;
+        if (replyText !== null) {
           const encoder = new TextEncoder();
           const ndjson =
             JSON.stringify({
               type: "content.delta",
-              data: { partId: "onboarding", delta: onboarding.reply },
+              data: { partId: "onboarding", delta: replyText },
             }) +
             "\n" +
             JSON.stringify({
@@ -48,7 +63,7 @@ export default defineChannel({
                 sessionEnded: false,
                 sessionId: "onboarding",
                 status: "completed",
-                reply: onboarding.reply,
+                reply: replyText,
               },
             }) +
             "\n";
@@ -150,6 +165,74 @@ export default defineChannel({
         }
         throw error;
       }
+    }),
+
+    POST("/eve/v1/routine-messages/draft", async (_request, { from }) => {
+      const threads = listActiveThreads();
+      let drafted = 0;
+      for (const { thread_id: threadId } of threads) {
+        if (hasDraftToday(threadId, "routine_message")) continue;
+        const delivery = await from(threadId).send(
+          "Use the routine-message skill to draft today's routine advisory message.",
+          { auth: threadAuth(threadId) },
+        );
+        const result = await delivery.result();
+        if (result.status === "completed" && result.reply?.trim()) {
+          saveDraftedMessage(threadId, "routine_message", result.reply.trim());
+          drafted++;
+        } else {
+          console.error("[routine] draft failed", { threadId, status: result.status });
+        }
+      }
+      return Response.json({ ok: true, drafted });
+    }),
+
+    POST("/eve/v1/routine-messages/release", async () => {
+      const released = releaseDraftedMessages("routine_message");
+      return Response.json({ ok: true, released });
+    }),
+
+    POST("/eve/v1/routine-checkup/draft", async () => {
+      const threads = listActiveThreads();
+      let drafted = 0;
+      for (const { thread_id: threadId } of threads) {
+        if (hasDraftToday(threadId, "routine_checkup")) continue;
+        saveDraftedMessage(threadId, "routine_checkup", CHECKUP_PROMPT_TEXT);
+        setAwaitingCheckup(threadId, true);
+        drafted++;
+      }
+      return Response.json({ ok: true, drafted });
+    }),
+
+    POST("/eve/v1/routine-checkup/release", async () => {
+      const released = releaseDraftedMessages("routine_checkup");
+      return Response.json({ ok: true, released });
+    }),
+
+    GET("/eve/v1/routine-messages/pending", async () => {
+      return Response.json({ messages: getReadyMessages() });
+    }),
+
+    POST("/eve/v1/routine-messages/:id/claim", async (_request, { params }) => {
+      const id = Number(params.id);
+      const claimed = Number.isInteger(id) && id > 0 ? claimMessage(id) : false;
+      return Response.json({ ok: true, claimed });
+    }),
+
+    POST("/eve/v1/routine-messages/:id/sent", async (_request, { params }) => {
+      const id = Number(params.id);
+      if (Number.isInteger(id) && id > 0) {
+        markMessageSent(id);
+      }
+      return Response.json({ ok: true });
+    }),
+
+    POST("/eve/v1/routine-messages/:id/failed", async (_request, { params }) => {
+      const id = Number(params.id);
+      if (Number.isInteger(id) && id > 0) {
+        markMessageFailed(id);
+      }
+      return Response.json({ ok: true });
     }),
   ],
 });

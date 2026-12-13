@@ -443,6 +443,7 @@ async function connectWhatsApp(): Promise<void> {
     }
 
     if (connection === "open") {
+      currentSock = sock;
       const phone = sock.user?.id?.split(":")[0] ?? "your account";
       console.log(
         `\nWhatsApp connected (${phone})! Send a message to yourself ("Message Yourself") or DM this number.`,
@@ -451,6 +452,7 @@ async function connectWhatsApp(): Promise<void> {
     }
 
     if (connection === "close") {
+      currentSock = null;
       const statusCode = (lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
       if (statusCode === DisconnectReason.loggedOut) {
         console.error(
@@ -475,6 +477,78 @@ async function connectWhatsApp(): Promise<void> {
   });
 }
 
+let currentSock: ReturnType<typeof makeWASocket> | null = null;
+let routineBusy = false;
+
+async function routineTick() {
+  if (routineBusy || !currentSock) return;
+  routineBusy = true;
+  try {
+    const headers: Record<string, string> = EVE_TOKEN ? { authorization: `Bearer ${EVE_TOKEN}` } : {};
+    const hhmm = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date());
+
+    if (existsSync("config/time.json")) {
+      const times = JSON.parse(readFileSync("config/time.json", "utf8")) as {
+        routine_message_draft?: string;
+        routine_message_sent?: string;
+        routine_checkup_draft?: string;
+        routine_checkup_sent?: string;
+      };
+      if (times.routine_message_draft && hhmm >= times.routine_message_draft) {
+        await fetch(`${eveUrl}/eve/v1/routine-messages/draft`, { method: "POST", headers });
+      }
+      if (times.routine_message_sent && hhmm >= times.routine_message_sent) {
+        await fetch(`${eveUrl}/eve/v1/routine-messages/release`, { method: "POST", headers });
+      }
+      if (times.routine_checkup_draft && hhmm >= times.routine_checkup_draft) {
+        await fetch(`${eveUrl}/eve/v1/routine-checkup/draft`, { method: "POST", headers });
+      }
+      if (times.routine_checkup_sent && hhmm >= times.routine_checkup_sent) {
+        await fetch(`${eveUrl}/eve/v1/routine-checkup/draft`, { method: "POST", headers });
+        await fetch(`${eveUrl}/eve/v1/routine-checkup/release`, { method: "POST", headers });
+      }
+    }
+
+    const res = await fetch(`${eveUrl}/eve/v1/routine-messages/pending`, { headers });
+    if (!res.ok) return;
+    const { messages = [] } = (await res.json()) as {
+      messages?: Array<{ id: number; phone_jid: string; draft_text: string }>;
+    };
+    for (const item of messages) {
+      const claimRes = await fetch(`${eveUrl}/eve/v1/routine-messages/${item.id}/claim`, {
+        method: "POST",
+        headers,
+      });
+      const claimData = (await claimRes.json()) as { claimed?: boolean };
+      if (!claimData.claimed) continue;
+
+      try {
+        const sent = await currentSock.sendMessage(item.phone_jid, { text: item.draft_text });
+        if (sent?.key?.id) sentMessageIds.add(sent.key.id);
+        await fetch(`${eveUrl}/eve/v1/routine-messages/${item.id}/sent`, {
+          method: "POST",
+          headers,
+        });
+      } catch (e) {
+        console.error("[routine] send failed", item.id, e);
+        await fetch(`${eveUrl}/eve/v1/routine-messages/${item.id}/failed`, {
+          method: "POST",
+          headers,
+        });
+      }
+    }
+  } catch (e) {
+    console.error("[routine] tick failed", e);
+  } finally {
+    routineBusy = false;
+  }
+}
+
 async function main() {
   try {
     await eve.health();
@@ -486,6 +560,7 @@ async function main() {
   }
 
   console.log(`Connected to eve agent at ${eveUrl}. Starting WhatsApp...`);
+  setInterval(routineTick, 15_000);
   await connectWhatsApp();
 }
 

@@ -3,15 +3,15 @@ import { z } from "zod";
 import districtCoordinatesJson from "../../config/district_coordinates.json";
 import { resolveLocation } from "../lib/geocode";
 
-type DistrictCoord = { latitude: number; longitude: number };
-const DISTRICT_COORDS = districtCoordinatesJson as Record<string, DistrictCoord>;
+type Coord = { latitude: number; longitude: number };
+const DISTRICT_COORDS = districtCoordinatesJson as Record<string, Coord>;
+// district -> market -> coordinates (optional market-level overrides)
+const MANDI_COORDS: Record<string, Record<string, Coord>> = {};
 
 const OSRM_BASE_URL = "https://router.project-osrm.org/route/v1/driving";
 const DEFAULT_OSRM_MIN_INTERVAL_MS = 1100;
 const MAX_ROAD_DISTANCE_CANDIDATES = 3;
-
-// Module-wide so the 1 request/second limit holds across calls in one process.
-let lastOsrmRequestAt = Number.NEGATIVE_INFINITY;
+const ROAD_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -24,23 +24,10 @@ export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: numb
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-async function osrmDistanceKm(
-  fromLat: number,
-  fromLon: number,
-  toLat: number,
-  toLon: number,
-): Promise<number | null> {
-  try {
-    const url = `${OSRM_BASE_URL}/${fromLon},${fromLat};${toLon},${toLat}?overview=false`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { routes?: Array<{ distance?: number }> };
-    const meters = data.routes?.[0]?.distance;
-    return typeof meters === "number" && Number.isFinite(meters) ? meters / 1000 : null;
-  } catch {
-    return null;
-  }
-}
+// ---------- OSRM: one request at a time, spaced out, cached ----------
+let lastOsrmRequestAt = Number.NEGATIVE_INFINITY;
+let osrmQueue: Promise<unknown> = Promise.resolve();
+const roadCache = new Map<string, { km: number; at: number }>();
 
 function osrmMinIntervalMs(): number {
   const raw = process.env.OSRM_MIN_INTERVAL_MS?.trim();
@@ -49,250 +36,216 @@ function osrmMinIntervalMs(): number {
 }
 
 function osrmUserAgent(): string | undefined {
-  return (
-    process.env.OSRM_USER_AGENT?.trim() ||
-    process.env.NOMINATIM_USER_AGENT?.trim() ||
-    undefined
-  );
+  return process.env.OSRM_USER_AGENT?.trim() || process.env.NOMINATIM_USER_AGENT?.trim() || undefined;
 }
 
-async function throttleOsrm(): Promise<void> {
-  const interval = osrmMinIntervalMs();
-  if (interval > 0) {
-    const wait = lastOsrmRequestAt + interval - Date.now();
-    if (wait > 0) {
-      await new Promise<void>((resolve) => setTimeout(resolve, wait));
-    }
-  }
-  lastOsrmRequestAt = Date.now();
-}
-
-async function osrmRoadDistanceKm(
-  fromLat: number,
-  fromLon: number,
-  toLat: number,
-  toLon: number,
+function osrmRoadDistanceKm(
+  fromLat: number, fromLon: number, toLat: number, toLon: number,
 ): Promise<number | null> {
-  await throttleOsrm();
-  const userAgent = osrmUserAgent();
-  try {
-    const url = `${OSRM_BASE_URL}/${fromLon},${fromLat};${toLon},${toLat}?overview=false`;
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(5000),
-      ...(userAgent ? { headers: { "User-Agent": userAgent } } : {}),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { routes?: Array<{ distance?: number }> };
-    const meters = data.routes?.[0]?.distance;
-    return typeof meters === "number" && Number.isFinite(meters) ? meters / 1000 : null;
-  } catch {
-    return null;
-  }
+  const key = [fromLat, fromLon, toLat, toLon].map((n) => n.toFixed(3)).join(",");
+  const hit = roadCache.get(key);
+  if (hit && Date.now() - hit.at < ROAD_CACHE_TTL_MS) return Promise.resolve(hit.km);
+
+  // Chain onto the queue so concurrent calls can never fire together.
+  const run = osrmQueue.then(async (): Promise<number | null> => {
+    const wait = lastOsrmRequestAt + osrmMinIntervalMs() - Date.now();
+    if (wait > 0) await new Promise<void>((r) => setTimeout(r, wait));
+    lastOsrmRequestAt = Date.now();
+    const userAgent = osrmUserAgent();
+    try {
+      const res = await fetch(
+        `${OSRM_BASE_URL}/${fromLon},${fromLat};${toLon},${toLat}?overview=false`,
+        {
+          signal: AbortSignal.timeout(5000),
+          ...(userAgent ? { headers: { "User-Agent": userAgent } } : {}),
+        },
+      );
+      if (!res.ok) return null;
+      const data = (await res.json()) as { routes?: Array<{ distance?: number }> };
+      const meters = data.routes?.[0]?.distance;
+      if (typeof meters !== "number" || !Number.isFinite(meters)) return null;
+      roadCache.set(key, { km: meters / 1000, at: Date.now() });
+      return meters / 1000;
+    } catch {
+      return null;
+    }
+  });
+  osrmQueue = run; // run never rejects
+  return run;
 }
 
-function normalizeDistrictName(name: string): string {
-  return name.trim().toLowerCase();
+// ---------- Name matching ----------
+// Extend with the spellings you see in Agmarknet vs your config.
+const ALIASES: Record<string, string> = { nasik: "nashik" };
+
+function norm(name: string): string {
+  const n = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0900-\u097f\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return ALIASES[n] ?? n;
 }
 
-interface CandidateDistrictMatch {
+function findKey<T>(obj: Record<string, T>, name: string): string | undefined {
+  const n = norm(name);
+  return Object.keys(obj).find((k) => norm(k) === n);
+}
+
+// ---------- Destinations ----------
+type Dest = {
   district: string;
-  coord: DistrictCoord;
-}
+  market: string | null;
+  coord: Coord;
+  level: "market" | "district_centre";
+};
 
-export type CandidateDistrictResult =
-  | {
-      status: "ok";
-      district: string;
-      distance_km: number;
-      distance_method: "osrm" | "straight_line";
-      skipped_candidates: string[];
+function destFor(district: string, market?: string): Dest | null {
+  const mDistrict = findKey(MANDI_COORDS, district);
+  if (market && mDistrict) {
+    const markets = MANDI_COORDS[mDistrict]!;
+    const mMarket = findKey(markets, market);
+    if (mMarket) {
+      return { district: mDistrict, market: mMarket, coord: markets[mMarket]!, level: "market" };
     }
-  | {
-      status: "no_candidate_in_config" | "not_found";
-      district: null;
-      distance_km: null;
-      distance_method: null;
-      skipped_candidates: string[];
-    };
-
-function matchConfigDistricts(candidateDistricts: string[]): {
-  matched: CandidateDistrictMatch[];
-  skipped: string[];
-} {
-  const configByName = new Map<string, string>();
-  for (const configName of Object.keys(DISTRICT_COORDS)) {
-    configByName.set(normalizeDistrictName(configName), configName);
   }
+  const dName = findKey(DISTRICT_COORDS, district);
+  return dName
+    ? { district: dName, market: null, coord: DISTRICT_COORDS[dName]!, level: "district_centre" }
+    : null;
+}
 
-  const matched: CandidateDistrictMatch[] = [];
-  const skipped: string[] = [];
-  const seenMatched = new Set<string>();
-  const seenSkipped = new Set<string>();
-
-  for (const raw of candidateDistricts) {
-    const name = raw.trim();
-    if (!name) continue;
-    const key = normalizeDistrictName(name);
-    const configName = configByName.get(key);
-
-    if (configName === undefined) {
-      if (!seenSkipped.has(key)) {
-        seenSkipped.add(key);
-        skipped.push(name);
-      }
-      continue;
+function allDests(): Dest[] {
+  const out: Dest[] = [];
+  for (const [district, markets] of Object.entries(MANDI_COORDS)) {
+    for (const [market, coord] of Object.entries(markets)) {
+      out.push({ district, market, coord, level: "market" });
     }
-
-    if (seenMatched.has(configName)) continue;
-    seenMatched.add(configName);
-    matched.push({ district: configName, coord: DISTRICT_COORDS[configName]! });
   }
-
-  return { matched, skipped };
+  for (const [district, coord] of Object.entries(DISTRICT_COORDS)) {
+    if (!findKey(MANDI_COORDS, district)) {
+      out.push({ district, market: null, coord, level: "district_centre" });
+    }
+  }
+  return out;
 }
 
-async function findNearestDistrictFromCandidates(
-  location: string,
-  candidateDistricts: string[],
-): Promise<CandidateDistrictResult> {
-  const { matched, skipped } = matchConfigDistricts(candidateDistricts);
+// ---------- Result ----------
+type NearestResult = {
+  status: "ok" | "no_candidate_in_config" | "not_found";
+  district: string | null;
+  market: string | null;
+  location_level: "market" | "district_centre" | null;
+  distance_km: number | null;
+  distance_method: "osrm" | "straight_line" | "assumed" | null;
+  distance_assumed: boolean;
+  skipped_candidates: string[];
+};
 
-  if (matched.length === 0) {
-    return {
-      status: "no_candidate_in_config",
-      district: null,
-      distance_km: null,
-      distance_method: null,
-      skipped_candidates: skipped,
-    };
-  }
-
-  const geo = await resolveLocation(location);
-  if (geo.status === "not_found" || geo.candidates.length === 0) {
-    return {
-      status: "not_found",
-      district: null,
-      distance_km: null,
-      distance_method: null,
-      skipped_candidates: skipped,
-    };
-  }
-
-  const origin = geo.location ?? geo.candidates[0]!;
-  const closest = matched
-    .map((item) => ({
-      ...item,
-      straightKm: haversineKm(origin.lat, origin.lon, item.coord.latitude, item.coord.longitude),
-    }))
-    .sort((a, b) => a.straightKm - b.straightKm)
-    .slice(0, MAX_ROAD_DISTANCE_CANDIDATES);
-
-  const withRoadDistance: Array<CandidateDistrictMatch & { straightKm: number; roadKm: number | null }> = [];
-  for (const item of closest) {
-    const roadKm = await osrmRoadDistanceKm(
-      origin.lat,
-      origin.lon,
-      item.coord.latitude,
-      item.coord.longitude,
-    );
-    withRoadDistance.push({ ...item, roadKm });
-  }
-
-  const osrmFailed = withRoadDistance.some((item) => item.roadKm === null);
-  const best = withRoadDistance
-    .map((item) => ({
-      district: item.district,
-      distanceKm: osrmFailed ? item.straightKm : item.roadKm!,
-    }))
-    .sort((a, b) => a.distanceKm - b.distanceKm)[0]!;
-
-  return {
-    status: "ok",
-    district: best.district,
-    distance_km: Number(best.distanceKm.toFixed(2)),
-    distance_method: osrmFailed ? "straight_line" : "osrm",
-    skipped_candidates: skipped,
-  };
-}
+const fail = (
+  status: "no_candidate_in_config" | "not_found",
+  skipped: string[],
+): NearestResult => ({
+  status, district: null, market: null, location_level: null,
+  distance_km: null, distance_method: null, distance_assumed: false,
+  skipped_candidates: skipped,
+});
 
 export default defineTool({
   description:
-    "Find the nearest mandi district from config/district_coordinates.json for a farmer's location. " +
-    "Returns the exact district name if it matches, or uses geocoding + OSRM public route API to find the nearest district and driving distance in km. " +
-    "When candidate_districts is provided, only those districts are considered; names missing from the config are returned in skipped_candidates.",
+    "Find the nearest mandi for a farmer's location. Works at market level when the market is in " +
+    "config/mandi_coordinates.json, otherwise at district-centre level (location_level says which). " +
+    "Uses geocoding plus the OSRM public route API for road distance in km. When candidates is provided " +
+    "(for example the district and market pairs that have data for the crop), only those are considered; " +
+    "names missing from the config come back in skipped_candidates. If distance_assumed is true the " +
+    "distance is an assumption, not a measurement.",
   inputSchema: z.object({
     location: z.string().min(1).describe("Farmer's village, town, city, or district name"),
+    state: z.string().optional().describe("Farmer's state, to pick the right place when names repeat"),
+    candidates: z
+      .array(z.object({ district: z.string().min(1), market: z.string().min(1).optional() }))
+      .optional()
+      .describe("Optional district/market pairs to consider exclusively"),
     candidate_districts: z
       .array(z.string().min(1))
       .optional()
-      .describe(
-        "Optional district names to consider exclusively. Matched case-insensitively after trimming; unmatched names are returned in skipped_candidates.",
-      ),
+      .describe("Legacy: district names only. Prefer candidates."),
   }),
-  async execute({ location, candidate_districts }) {
-    if (candidate_districts !== undefined) {
-      return findNearestDistrictFromCandidates(location, candidate_districts);
-    }
+  async execute({ location, state, candidates, candidate_districts }): Promise<NearestResult> {
+    const requested: Array<{ district: string; market?: string }> | undefined =
+      candidates ?? candidate_districts?.map((district) => ({ district }));
 
-    const query = location.trim().toLowerCase();
-    for (const districtName of Object.keys(DISTRICT_COORDS)) {
-      if (districtName.toLowerCase() === query) {
+    let dests: Dest[];
+    const skipped: string[] = [];
+
+    if (requested) {
+      const seen = new Set<string>();
+      dests = [];
+      for (const c of requested) {
+        const d = destFor(c.district, c.market);
+        if (!d) {
+          skipped.push(c.market ? `${c.market}, ${c.district}` : c.district);
+          continue;
+        }
+        const key = `${d.district}|${d.market ?? ""}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          dests.push(d);
+        }
+      }
+      if (dests.length === 0) return fail("no_candidate_in_config", skipped);
+    } else {
+      const exact = findKey(DISTRICT_COORDS, location);
+      if (exact) {
+        // The farmer only gave a district name, so the real distance is unknown.
         return {
-          status: "ok" as const,
-          district: districtName,
-          distance_km: 0,
-          matched_exact: true,
-          source: "exact_match",
+          status: "ok", district: exact, market: null, location_level: "district_centre",
+          distance_km: 0, distance_method: "assumed", distance_assumed: true,
+          skipped_candidates: [],
         };
       }
+      dests = allDests();
     }
 
-    const geo = await resolveLocation(location);
+    const geo = await resolveLocation(location, state ? { state } : undefined);
     if (geo.status === "not_found" || geo.candidates.length === 0) {
-      return {
-        status: "not_found" as const,
-        district: null,
-        distance_km: null,
-        matched_exact: false,
-        source: "none",
-      };
+      return fail("not_found", skipped);
+    }
+    const origin = geo.location ?? geo.candidates[0]!;
+
+    const closest = dests
+      .map((d) => ({
+        ...d,
+        straightKm: haversineKm(origin.lat, origin.lon, d.coord.latitude, d.coord.longitude),
+      }))
+      .sort((a, b) => a.straightKm - b.straightKm)
+      .slice(0, MAX_ROAD_DISTANCE_CANDIDATES);
+
+    const withRoad: Array<(typeof closest)[number] & { roadKm: number | null }> = [];
+    for (const d of closest) {
+      const roadKm = await osrmRoadDistanceKm(
+        origin.lat, origin.lon, d.coord.latitude, d.coord.longitude,
+      );
+      withRoad.push({ ...d, roadKm });
     }
 
-    const origin = geo.location ?? geo.candidates[0]!;
-    const ranked = Object.entries(DISTRICT_COORDS)
-      .map(([name, coord]) => ({
-        name,
-        coord,
-        approxKm: haversineKm(origin.lat, origin.lon, coord.latitude, coord.longitude),
-      }))
-      .sort((a, b) => a.approxKm - b.approxKm)
-      .slice(0, 5);
-
-    const osrmResults = await Promise.all(
-      ranked.map(async (item) => {
-        const roadKm = await osrmDistanceKm(
-          origin.lat,
-          origin.lon,
-          item.coord.latitude,
-          item.coord.longitude,
-        );
-        return {
-          name: item.name,
-          distanceKm: roadKm ?? item.approxKm,
-          usedOsrm: roadKm !== null,
-        };
-      }),
-    );
-
-    osrmResults.sort((a, b) => a.distanceKm - b.distanceKm);
-    const best = osrmResults[0]!;
+    // Compare like with like: if any road lookup failed, use straight-line for all.
+    const osrmFailed = withRoad.some((d) => d.roadKm === null);
+    const best = withRoad
+      .map((d) => ({ ...d, distanceKm: osrmFailed ? d.straightKm : d.roadKm! }))
+      .sort((a, b) => a.distanceKm - b.distanceKm)[0]!;
 
     return {
-      status: "ok" as const,
-      district: best.name,
+      status: "ok",
+      district: best.district,
+      market: best.market,
+      location_level: best.level,
       distance_km: Number(best.distanceKm.toFixed(2)),
-      matched_exact: false,
-      source: best.usedOsrm ? "osrm" : "haversine_fallback",
+      distance_method: osrmFailed ? "straight_line" : "osrm",
+      distance_assumed: false,
+      skipped_candidates: skipped,
     };
   },
 });

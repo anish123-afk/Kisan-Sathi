@@ -73,7 +73,6 @@ interface FarmerProfileRow {
   location: string | null;
   crop: string | null;
   land_acres: string | null;
-  crop_quantity_quintal?: number | null;
   last_irrigated: string | null;
   last_sprayed?: string | null;
   awaiting_field: string | null;
@@ -123,7 +122,6 @@ function getDb(dbPath = DEFAULT_DB_PATH): DatabaseSync {
       location TEXT,
       crop TEXT,
       land_acres TEXT,
-      crop_quantity_quintal REAL NOT NULL DEFAULT 0,
       last_irrigated TEXT,
       last_sprayed TEXT,
       awaiting_field TEXT,
@@ -152,8 +150,8 @@ function getDb(dbPath = DEFAULT_DB_PATH): DatabaseSync {
   if (!columns.some((column) => column.name === "last_sprayed")) {
     db.exec(`ALTER TABLE farmer_profiles ADD COLUMN last_sprayed TEXT`);
   }
-  if (!columns.some((column) => column.name === "crop_quantity_quintal")) {
-    db.exec(`ALTER TABLE farmer_profiles ADD COLUMN crop_quantity_quintal REAL NOT NULL DEFAULT 0`);
+  if (columns.some((column) => column.name === "crop_quantity_quintal")) {
+    db.exec(`ALTER TABLE farmer_profiles DROP COLUMN crop_quantity_quintal`);
   }
 
   dbInstances.set(dbPath, db);
@@ -201,7 +199,7 @@ function isProfileField(value: unknown): value is ProfileField {
 function getProfileRow(threadId: string, dbPath = DEFAULT_DB_PATH): FarmerProfileRow | undefined {
   return getDb(dbPath)
     .prepare(
-      `SELECT thread_id, name, location, crop, land_acres, crop_quantity_quintal,
+      `SELECT thread_id, name, location, crop, land_acres,
               last_irrigated, last_sprayed, awaiting_field, asked_turn_id
        FROM farmer_profiles
        WHERE thread_id = ?`,
@@ -448,10 +446,6 @@ export function buildSystemContextForThread(
   const location = extraProfile?.location?.trim() || row?.location?.trim() || null;
   const crop = extraProfile?.crops?.trim() || row?.crop?.trim() || null;
   const landAcres = extraProfile?.land_area?.trim() || row?.land_acres?.trim() || null;
-  const cropQuantityQuintal =
-    typeof row?.crop_quantity_quintal === "number" && Number.isFinite(row.crop_quantity_quintal)
-      ? row.crop_quantity_quintal
-      : 0;
   const lastIrrigated = row?.last_irrigated?.trim() || null;
   const lastSprayed = row?.last_sprayed?.trim() || null;
   const phiDays = fertilizer?.phi_days?.trim() || null;
@@ -465,7 +459,6 @@ export function buildSystemContextForThread(
     `- location: ${location ?? "null"}`,
     `- crop: ${crop ?? "null"}`,
     `- land_acres: ${landAcres ?? "null"}`,
-    `- crop_quantity_quintal: ${cropQuantityQuintal}`,
     `- last_irrigated: ${lastIrrigated ?? "null"}`,
     `- last_sprayed: ${lastSprayed ?? "null"}`,
     ...(mandi ? [`- mandi_preference: ${mandi}`] : []),
