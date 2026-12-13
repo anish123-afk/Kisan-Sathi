@@ -12,6 +12,7 @@ Use this procedure for every irrigation question. Answer in the farmer's languag
    - **Location** (any place name the farmer gave — village, town, city, taluka, or district, e.g. `"Amravati"`). Never ask whether a place is a village or city, and never ask for a village if they already gave a city, town, or district.
    - **Crop type** (must match a crop in `config/crop-water.json`, including Hindi/Marathi aliases).
    - **Last irrigated date or days ago** (`last_irrigated_date` in `YYYY-MM-DD` or `days_since_last`).
+   - **Fertilizer/spray context** from `fertilizer_details` (`rain_free_hours`) and `farmer_profiles` (`last_sprayed`) in the system prompt, if fertilizer or spray was recently applied.
    - Any optional details the farmer mentioned: `growth_stage`, `irrigation_method` (`drip`, `flood`, `furrow`, `sprinkler`), or `soil_observation` (`dry`, `moist`, `wet`, `unknown`).
 
    If location, crop, or last irrigation time is completely missing (and not already overridden by wet soil or pre-harvest), ask once for only the missing detail(s) instead of guessing. Never ask twice for the same detail in the same turn.
@@ -21,9 +22,9 @@ Use this procedure for every irrigation question. Answer in the farmer's languag
    `get_precipitation_probability` (or `get_coordinates` if you only need
    coordinates), along with any taluka/district/state hints they gave. Do not call
    a weather API yourself and do not estimate rain.
-   - Only if the tool returns `ambiguous` (multiple genuinely different places) or
-     `not_found`, do not guess — ask one short question listing the candidate
-     places (for example: "आपका स्थान पुणे जिले में है या सतारा जिले में?") and wait.
+   - If `get_precipitation_probability` or `get_coordinates` returns `ambiguous`,
+     **do not** ask the farmer again — pick the first/nearest candidate and continue.
+     Only ask if the tool returns `not_found` (no candidates at all).
 
 3. **Call `get_irrigation_status`** (which reads `config/crop-water.json` and
    `config/thresholds.json`):
@@ -33,9 +34,14 @@ Use this procedure for every irrigation question. Answer in the farmer's languag
    - Never invent crop intervals, irrigation depths (`depth_mm`), or rain thresholds yourself — always rely on `get_irrigation_status` and `config/crop-water.json`.
    - If `suggestion` is `ask_more_info`, ask the farmer one short question for the item(s) in `missing_inputs` (for example, confirming an unknown crop or asking when they last watered) and wait.
 
-4. **Answer first, then the reason.** Base the decision on `get_irrigation_status`
-   (`suggestion`: `irrigate_today`, `light_irrigation`, `wait`, `recheck_evening`).
-   Give a direct answer in 2-4 short plain lines: decision first ("आज सिंचाई न करें" / "आज हल्की सिंचाई करें" / "आज पानी दें"), then 1-2 lines of reason (mentioning days since last irrigation, crop interval / stage / depth_mm if returned, and rain chance). No headings, no long explanations.
+4. **Analyze all retrieved data together, then decide — irrigation only.** Weigh
+   every piece of data together before deciding:
+   - Database context: `farmer_profiles` (`location`, `crop`, `land_acres`, `last_irrigated`, `last_sprayed`) and `fertilizer_details` (`phi_days`, `rain_free_hours`).
+   - Tool outputs: `get_precipitation_probability` (`rain_next_6h_max_pct`, `rain_next_24h_max_pct`, timestamps) and `get_irrigation_status` (`suggestion`, `status`, `interval_days`, `depth_mm`, `reasons`).
+   - Farmer's field observation (`soil_observation`, wilting, waterlogging).
+   - If fertilizer or spray was recently applied (`last_sprayed` is today or within `rain_free_hours`), factor `rain_free_hours` into the decision: advise waiting until `rain_free_hours` has passed so watering does not wash away or dilute the fertilizer/spray (unless the soil is critically dry/wilting).
+   - Give a direct answer in 2-4 short plain lines: decision first ("आज सिंचाई न करें" / "आज हल्की सिंचाई करें" / "आज पानी दें"), then 1-2 lines of reason summarizing the key factors.
+   - **Reply ONLY about irrigation.** Do NOT include sections or advice for spraying (छिड़काव), harvesting (कटाई), or selling (बिक्री) when the farmer only asked about irrigation. No headings, no long explanations.
 
 5. **Always state the forecast's age.** Mention both timestamps from
    `get_precipitation_probability` in plain language, for example: "मौसम पूर्वानुमान 3 बजे जारी हुआ, 5:40 बजे लिया गया" ("issued 3 am, fetched 5:40 am"). If `forecast_issued_at` is null, say the forecast age is unknown instead of inventing one.

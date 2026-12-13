@@ -41,6 +41,32 @@ const PROFILE_QUESTIONS: Record<ProfileField, string> = {
   land_acres: "आपकी जमीन कितने एकड़ है?",
 };
 
+const ONBOARDING_FIELDS = [
+  "name",
+  "location",
+  "crop",
+  "land_acres",
+  "last_irrigated",
+  "phi_days",
+  "rain_free_hours",
+  "last_sprayed",
+] as const;
+type OnboardingField = (typeof ONBOARDING_FIELDS)[number];
+
+const ONBOARDING_QUESTIONS: Record<OnboardingField, string> = {
+  ...PROFILE_QUESTIONS,
+  last_irrigated: "आपने आखिरी बार सिंचाई कितने दिन पहले की थी? (जैसे: 3 दिन पहले, या आज)",
+  phi_days: "आप जो दवाई या खाद इस्तेमाल कर रहे हैं, उसका PHI (कटाई से पहले रुकने के दिन) कितने दिन का है?",
+  rain_free_hours: "छिड़काव के बाद कम से कम कितने घंटे बारिश न होना जरूरी है (rain-free hours)?",
+  last_sprayed: "आपने आखिरी बार खाद या दवाई का छिड़काव कितने दिन पहले किया था? (जैसे: 3 दिन पहले, या आज)",
+};
+
+interface FertilizerDetailsRow {
+  thread_id: string;
+  phi_days: string | null;
+  rain_free_hours: string | null;
+}
+
 interface FarmerProfileRow {
   thread_id: string;
   name: string | null;
@@ -48,6 +74,7 @@ interface FarmerProfileRow {
   crop: string | null;
   land_acres: string | null;
   last_irrigated: string | null;
+  last_sprayed?: string | null;
   awaiting_field: string | null;
   asked_turn_id: string | null;
 }
@@ -96,8 +123,17 @@ function getDb(dbPath = DEFAULT_DB_PATH): DatabaseSync {
       crop TEXT,
       land_acres TEXT,
       last_irrigated TEXT,
+      last_sprayed TEXT,
       awaiting_field TEXT,
       asked_turn_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS fertilizer_details (
+      thread_id TEXT PRIMARY KEY,
+      phi_days TEXT,
+      rain_free_hours TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -110,6 +146,9 @@ function getDb(dbPath = DEFAULT_DB_PATH): DatabaseSync {
     .all() as unknown as Array<{ name: string }>;
   if (!columns.some((column) => column.name === "last_irrigated")) {
     db.exec(`ALTER TABLE farmer_profiles ADD COLUMN last_irrigated TEXT`);
+  }
+  if (!columns.some((column) => column.name === "last_sprayed")) {
+    db.exec(`ALTER TABLE farmer_profiles ADD COLUMN last_sprayed TEXT`);
   }
 
   dbInstances.set(dbPath, db);
@@ -125,6 +164,7 @@ export function deleteThreadHistory(threadId: string, dbPath = DEFAULT_DB_PATH):
   db.prepare(`DELETE FROM conversations WHERE thread_id = ?`).run(threadId);
   db.prepare(`DELETE FROM threads WHERE thread_id = ?`).run(threadId);
   db.prepare(`DELETE FROM farmer_profiles WHERE thread_id = ?`).run(threadId);
+  db.prepare(`DELETE FROM fertilizer_details WHERE thread_id = ?`).run(threadId);
 }
 
 function resolveThreadId(scopeValue: unknown, fallbackKey: string): string {
@@ -156,7 +196,7 @@ function isProfileField(value: unknown): value is ProfileField {
 function getProfileRow(threadId: string, dbPath = DEFAULT_DB_PATH): FarmerProfileRow | undefined {
   return getDb(dbPath)
     .prepare(
-      `SELECT thread_id, name, location, crop, land_acres, last_irrigated,
+      `SELECT thread_id, name, location, crop, land_acres, last_irrigated, last_sprayed,
               awaiting_field, asked_turn_id
        FROM farmer_profiles
        WHERE thread_id = ?`,
@@ -395,39 +435,133 @@ export function buildSystemContextForThread(
   ).run(threadId, now, now);
 
   const row = getProfileRow(threadId, dbPath);
+  const fertilizer = getDb(dbPath)
+    .prepare(`SELECT thread_id, phi_days, rain_free_hours FROM fertilizer_details WHERE thread_id = ?`)
+    .get(threadId) as FertilizerDetailsRow | undefined;
 
   const name = extraProfile?.name?.trim() || row?.name?.trim() || null;
   const location = extraProfile?.location?.trim() || row?.location?.trim() || null;
   const crop = extraProfile?.crops?.trim() || row?.crop?.trim() || null;
   const landAcres = extraProfile?.land_area?.trim() || row?.land_acres?.trim() || null;
   const lastIrrigated = row?.last_irrigated?.trim() || null;
+  const lastSprayed = row?.last_sprayed?.trim() || null;
+  const phiDays = fertilizer?.phi_days?.trim() || null;
+  const rainFreeHours = fertilizer?.rain_free_hours?.trim() || null;
   const mandi = extraProfile?.mandi_preference?.trim() || null;
   const notes = extraProfile?.notes?.trim() || null;
 
-  const profileLines = [
-    `- Name: ${name ?? "not provided yet"}`,
-    `- Village/City: ${location ?? "not provided yet"}`,
-    `- Crop: ${crop ?? "not provided yet"}`,
-    `- Land area: ${landAcres ?? "not provided yet"}`,
-    `- Last irrigated: ${lastIrrigated ?? "not recorded"}`,
-    ...(mandi ? [`- Mandi preference: ${mandi}`] : []),
-    ...(notes ? [`- Notes: ${notes}`] : []),
-  ];
-
   const profileBlock = [
-    `## Farmer Profile (Thread ID: ${threadId})`,
-    ...profileLines,
-    "",
-    "When the farmer shares or updates their name, village/city, crop, land area, mandi preference, or field notes, call `user_profile__save` to store them. Never ask again for any detail already filled above. Respond in the farmer's current language.",
+    `## farmer_profiles (thread_id: ${threadId})`,
+    `- name: ${name ?? "null"}`,
+    `- location: ${location ?? "null"}`,
+    `- crop: ${crop ?? "null"}`,
+    `- land_acres: ${landAcres ?? "null"}`,
+    `- last_irrigated: ${lastIrrigated ?? "null"}`,
+    `- last_sprayed: ${lastSprayed ?? "null"}`,
+    ...(mandi ? [`- mandi_preference: ${mandi}`] : []),
+    ...(notes ? [`- notes: ${notes}`] : []),
+  ].join("\n");
+
+  const fertilizerBlock = [
+    `## fertilizer_details (thread_id: ${threadId})`,
+    `- phi_days: ${phiDays ?? "null"}`,
+    `- rain_free_hours: ${rainFreeHours ?? "null"}`,
   ].join("\n");
 
   const recentText = buildRecentConversation(loadRecentTurns(threadId, RECENT_TURNS, dbPath));
-  return recentText ? `${profileBlock}\n\n${recentText}` : profileBlock;
+
+  const sections = [profileBlock, fertilizerBlock];
+  if (recentText) {
+    sections.push(`## Recent Conversation History\n${recentText}`);
+  }
+  sections.push(
+    "IMPORTANT: Answer ONLY what the farmer's latest message (actual prompt) asks. The profile, fertilizer details, and recent conversation history above are context only — do not answer old questions or volunteer unrelated advice. Respond in the farmer's current language.",
+  );
+
+  return sections.join("\n\n");
+}
+
+function isOnboardingField(value: unknown): value is OnboardingField {
+  return typeof value === "string" && (ONBOARDING_FIELDS as readonly string[]).includes(value);
+}
+
+function getFertilizerRow(threadId: string, dbPath = DEFAULT_DB_PATH): FertilizerDetailsRow | undefined {
+  return getDb(dbPath)
+    .prepare(`SELECT thread_id, phi_days, rain_free_hours FROM fertilizer_details WHERE thread_id = ?`)
+    .get(threadId) as FertilizerDetailsRow | undefined;
+}
+
+function saveFertilizerField(
+  threadId: string,
+  field: "phi_days" | "rain_free_hours",
+  value: string,
+  dbPath = DEFAULT_DB_PATH,
+): void {
+  const now = new Date().toISOString();
+  const db = getDb(dbPath);
+  db.prepare(
+    `INSERT INTO fertilizer_details (thread_id, created_at, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(thread_id) DO NOTHING`,
+  ).run(threadId, now, now);
+  db.prepare(`UPDATE fertilizer_details SET ${field} = ?, updated_at = ? WHERE thread_id = ?`).run(
+    value,
+    now,
+    threadId,
+  );
+}
+
+function firstMissingOnboardingField(
+  profile: FarmerProfileRow,
+  fertilizer: FertilizerDetailsRow | undefined,
+): OnboardingField | null {
+  for (const field of ONBOARDING_FIELDS) {
+    const val =
+      field === "phi_days" || field === "rain_free_hours"
+        ? fertilizer?.[field]
+        : profile[field];
+    if (typeof val !== "string" || val.trim().length === 0) return field;
+  }
+  return null;
+}
+
+function parseLastIrrigatedToIsoDate(raw: string, now = new Date()): string {
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+  const lower = trimmed.toLowerCase();
+  let daysAgo: number | null = null;
+
+  if (/^(today|aaj|आज)\b/.test(lower)) {
+    daysAgo = 0;
+  } else if (/^(yesterday|kal|कल)\b/.test(lower)) {
+    daysAgo = 1;
+  } else {
+    const match = /(\d{1,3})/.exec(trimmed);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 365) {
+        daysAgo = parsed;
+      }
+    }
+  }
+
+  if (daysAgo === null) return trimmed;
+
+  const kolkataToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  const [y, m, d] = kolkataToday.split("-").map(Number);
+  const target = new Date(Date.UTC(y, m - 1, d - daysAgo));
+  return target.toISOString().slice(0, 10);
 }
 
 /**
  * Deterministic 1-by-1 onboarding step (no LLM creativity).
- * Returns `{ handled: true, reply }` while collecting profile fields,
+ * Returns `{ handled: true, reply }` while collecting profile & fertilizer fields,
  * or `{ handled: false }` once onboarding is already complete.
  */
 export function handleOnboardingStep(
@@ -445,20 +579,34 @@ export function handleOnboardingStep(
   ).run(threadId, now, now);
 
   let row = ensureProfileRow(threadId, dbPath, now);
-  const awaiting = isProfileField(row.awaiting_field) ? row.awaiting_field : null;
+  let fertilizer = getFertilizerRow(threadId, dbPath);
+  const awaiting = isOnboardingField(row.awaiting_field) ? row.awaiting_field : null;
 
   if (awaiting !== null) {
     const cleaned = userMessage.trim().slice(0, MAX_PROFILE_VALUE_CHARS);
     if (cleaned.length > 0) {
-      saveProfileField(threadId, awaiting, cleaned, dbPath);
-      row = getProfileRow(threadId, dbPath) ?? row;
+      if (awaiting === "phi_days" || awaiting === "rain_free_hours") {
+        saveFertilizerField(threadId, awaiting, cleaned, dbPath);
+        fertilizer = getFertilizerRow(threadId, dbPath);
+      } else {
+        const valueToSave =
+          awaiting === "last_irrigated" || awaiting === "last_sprayed"
+            ? parseLastIrrigatedToIsoDate(cleaned)
+            : cleaned;
+        getDb(dbPath)
+          .prepare(`UPDATE farmer_profiles SET ${awaiting} = ?, updated_at = ? WHERE thread_id = ?`)
+          .run(valueToSave, now, threadId);
+        row = getProfileRow(threadId, dbPath) ?? row;
+      }
     }
   }
 
-  const nextMissing = firstMissingField(row);
+  const nextMissing = firstMissingOnboardingField(row, fertilizer);
   if (nextMissing !== null) {
-    setAwaitingField(threadId, nextMissing, null, dbPath);
-    return { handled: true, reply: PROFILE_QUESTIONS[nextMissing] };
+    getDb(dbPath)
+      .prepare(`UPDATE farmer_profiles SET awaiting_field = ?, asked_turn_id = NULL, updated_at = ? WHERE thread_id = ?`)
+      .run(nextMissing, now, threadId);
+    return { handled: true, reply: ONBOARDING_QUESTIONS[nextMissing] };
   }
 
   if (awaiting !== null) {
